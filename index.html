@@ -201,6 +201,18 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
 .fr .g .pic{grid-column:1/3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .msg{font-size:12px}
+.banner.ok{background:#e8f7ee;border:1px solid #a9dcbc;color:#176b3c;font-size:14px}
+.li.rt .rti{width:22px;text-align:center;font-size:16px;color:var(--blue)}.li.rt .l{color:var(--blue);font-weight:600}
+.rtc{margin-top:10px}.rtx{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;word-break:break-word;padding:6px 0}
+.btn.sm{padding:8px 12px;font-size:14px;width:auto;flex:1}.rtc .li{gap:8px}
+.sheet.full{height:94vh;display:flex;flex-direction:column}.sheet.full>h3{flex:none}
+.rtsub{font-size:12px;font-weight:500;color:var(--muted);margin-left:6px}
+.rmap{flex:1;min-height:220px;border-radius:14px;overflow:hidden;background:#dfe6f2;position:relative;margin-top:8px}
+.rmap-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.rprof:empty{display:none}
+.rprof{flex:none;margin-top:8px;background:#fff;border-radius:14px;padding:6px 4px 2px}
+.prof{width:100%;height:auto;display:block}.prof .pt{font-size:10.5px;fill:#3a4562;font-family:-apple-system,system-ui,sans-serif}
+.rtip{font-size:11px;font-weight:600;padding:1px 5px}
 </style>
 </head>
 <body>
@@ -280,7 +292,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-13 d";
+const APP_VERSION = "2026-12-13 e";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -594,7 +606,7 @@ function viewPlan(p){
     ${tpl?"":`<div class="gh">Departure</div><div class="grp">${kv("Departure",up(p.departure_aerodrome))}${p.departure_aerodrome==="ZZZZ"?kv("DEP/",up(p.departure_description)):""}${kv("UTC Time",d?fmtUTC(d).split(" ").map((x,i)=>i?x:x.split("-").reverse().join("-")).join(" "):"")}</div>
     <div class="gh">Destination</div><div class="grp">${kv("Destination",up(p.destination_aerodrome))}${p.destination_aerodrome==="ZZZZ"?kv("DEST/",up(p.destination_description)):""}${kv("Alternate",up(p.destination_altn_aerodrome))}${kv("2nd Alternate",up(p.destination_altn2_aerodrome))}</div>`}
     <div class="gh">Flight parameters</div><div class="grp">${kv("Cruising speed",speedStr(p))}${kv("Cruising level",levelStr(p))}${kv("Flight rules",(RULES[+p.aircraft_flight_rules]||"V"))}${kv("Type of flight",TYPES[+p.aircraft_type_of_flight]||"G")}</div>
-    ${tpl?"":`<div class="gh">Route</div><div class="grp"><div class="li ta"><span style="font-size:15px">${up(p.route_description||"DCT")}</span></div>${kv("EET",hm(eet))}</div>`}
+    ${tpl?"":`<div class="gh">Route</div><div class="grp"><div class="li ta"><span style="font-size:15px">${up(p.route_description||"DCT")}</span></div>${kv("EET",hm(eet))}${routeRows("view")}</div>`}
     <div class="gh">Other info</div><div class="grp">${p.other_information?`<div class="li ta"><span style="font-size:14px">${up(p.other_information)}</span></div>`:""}${kv("Endurance",hm(end))}${tpl?"":kv("Persons on board",p.info_persons_on_board_tbn==1?"TBN":String(+p.info_persons_on_board||0).padStart(3,"0"))}${kv("Colour and markings",up(p.info_aircraft_color_and_marks))}</div>
     ${tpl?"":`<div class="gh">Pilot in command</div><div class="grp">${kv("Name",up(p.info_pilot_in_command))}${kv("Phone",esc(p.info_pilot_phone_number||""))}</div>`}
     <details style="margin-top:14px"><summary class="gh" style="cursor:pointer;margin-left:14px">ICAO message</summary><div class="msg">${esc(icaoMessage(p))}</div></details>
@@ -657,6 +669,7 @@ function openForm(p,keep){
     </div>
     ${tpl?"":`<div class="gh">Route</div><div class="grp">
       ${rTa("route_description","Route","DCT")}
+      ${routeRows("form")}
       ${rDur("destination_total_eet","EET")}
     </div>`}
     <div class="gh">Other info</div><div class="grp">
@@ -819,8 +832,246 @@ function showApp(){ document.getElementById("login").classList.add("hidden"); do
   document.getElementById("hdrSub").textContent="Flightplan · "+((DB.user&&(DB.user.firstName||DB.user.username))||""); }
 function toggleMenu(){ const m=document.getElementById("menuMount"); if(m.innerHTML){ m.innerHTML=""; return; }
   m.innerHTML=`<div class="menu-bg" onclick="toggleMenu()"></div><div class="menu-drop"><button class="menu-item" onclick="toggleMenu();syncNow()">↻ Sync now</button><button class="menu-item" onclick="toggleMenu();go('set')">⚙︎ Settings</button><button class="menu-item" onclick="toggleMenu();logout()">⎋ Sign out</button></div>`; }
+/* ---------- Route tools: search routes, show on map + weather profile, validate (like the iOS Route screen) ---------- */
+let RT = { p:null, from:"form" };
+const isIFR = p => ["I","Y","Z"].includes(RULES[+p.aircraft_flight_rules]);
+function routeRows(from){
+  const p = from==="form" ? CUR : VIEWED;
+  return `${from==="form"?`<div class="li tap rt" onclick="rtGo('search','form')"><span class="rti">🔍</span><span class="l">Search routes</span><span class="v">${isIFR(p)?"":"IFR only"}</span></div>`:""}
+    <div class="li tap rt" onclick="rtGo('map','${from}')"><span class="rti">🌍</span><span class="l">Show on map</span></div>
+    <div class="li tap rt" onclick="rtGo('validate','${from}')"><span class="rti" style="color:var(--ok)">✔︎</span><span class="l">Validate</span></div>`;
+}
+function rtGo(what, from){ RT = { p: from==="form" ? CUR : VIEWED, from }; ({search:searchRoutes, map:showRouteMap, validate:validateOnly})[what](RT.p); }
+function rtBack(){ RT.req=(RT.req||0)+1; if(RT.from==="form"){ openForm(CUR,true); setTimeout(()=>{ const t=document.querySelector("#sheetMount textarea"); const g=t&&t.closest(".grp"); if(g) g.scrollIntoView({block:"center"}); },30); } else viewPlan(VIEWED); }
+const rtBackBtn = (label) => `<button class="btn sec" onclick="rtBack()">${label||(RT.from==="form"?"Back to flight plan":"Back")}</button>`;
+function rtNeed(p, forSearch){
+  const w=[];
+  if(!/^[A-Z]{4}$/.test((p.departure_aerodrome||"").toUpperCase())) w.push("Departure aerodrome");
+  if(!/^[A-Z]{4}$/.test((p.destination_aerodrome||"").toUpperCase())) w.push("Destination aerodrome");
+  if(!parseUTC(p.departure_time)) w.push("Departure date and time");
+  if(!speedStr(p)) w.push("Cruising speed");
+  if(!levelStr(p)) w.push("Cruising level");
+  if(forSearch && !isIFR(p)) w.push("Flight rules must be IFR (I, Y or Z) — route search uses the Eurocontrol IFR network");
+  return w;
+}
+function rtMissing(title, w){ sheet(`<h3>${title}</h3><div class="banner warn">Still needed:<br>• ${w.map(esc).join("<br>• ")}</div><div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`); }
+const rtSpin = (title, sub) => sheet(`<h3>${title}</h3><div class="sh-sub">${sub}</div><div style="text-align:center;padding:24px"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div>${rtBackBtn("Cancel")}`);
+const rtErrs = s => String(s||"").split(/<br\s*\/?>\s*(?:<br\s*\/?>)?/i).map(x=>x.replace(/<[^>]+>/g,"").trim()).filter(Boolean);
+function serverMsg(r){ return r && r.message && !/^OK$/i.test(r.message) && r.code!=="piper.api.message.ok" ? r.message : ""; }
+
+function setEET(info, eet){ const out=[]; let skip=false;
+  for(const tk of String(info||"").toUpperCase().split(/\s+/).filter(Boolean)){ if(/^EET\//.test(tk)){ skip=true; continue; } if(skip&&!/\//.test(tk)) continue; skip=false; out.push(tk); }
+  if(eet) out.push("EET/"+String(eet).toUpperCase().trim()); return out.join(" "); }
+/* Search routes: AeroPlus asks Eurocontrol's route assistant for valid IFR routes (flightPlanRoutes). */
+let FOUND_ROUTES = [];
+async function searchRoutes(p){
+  const w=rtNeed(p,true); if(w.length) return rtMissing("Search routes", w);
+  if(!DB.demo && !navigator.onLine) return toast("You need a connection to search routes");
+  rtSpin("Search routes", `Asking Eurocontrol for IFR routes ${up(p.departure_aerodrome)} → ${up(p.destination_aerodrome)} at ${esc(levelStr(p))}. This can take up to a minute.`);
+  let r; const my=RT.req;
+  try{
+    if(DB.demo){ await new Promise(x=>setTimeout(x,600)); r=demoRoutes(p); }
+    else r = await API.call("flightPlanRoutes", toServer(p));
+  }catch(e){ if(RT.req!==my) return; return sheet(`<h3>Couldn't search routes</h3><div class="banner warn">${esc(isNetErr(e)?"No connection to the AeroPlus server.":e.message)}</div><div class="frow" style="margin-top:12px">${rtBackBtn()}<button class="btn" onclick="searchRoutes(RT.p)">Try again</button></div>`); }
+  if(RT.req!==my) return;
+  FOUND_ROUTES = Object.keys(r||{}).filter(k=>/^route_\d+$/.test(k)).sort((a,b)=>+a.slice(6)-+b.slice(6)).map(k=>r[k]).filter(x=>x&&x.icaoRoute);
+  const errs = Object.keys(r||{}).filter(k=>/^error_\d+$/.test(k)).map(k=>r[k]);
+  if(!FOUND_ROUTES.length){
+    const m = errs.length ? errs : [serverMsg(r) || "No routes found for this departure, destination, time and level."];
+    return sheet(`<h3>No routes found</h3><div class="banner warn">${m.map(esc).join("<br><br>")}</div>${r&&r.fpl_message?`<div class="msg">${esc(r.fpl_message)}</div>`:""}
+      <div class="gfoot">Try another cruising level or departure time, or enter the route yourself.</div><div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`);
+  }
+  sheet(`<h3>Routes ${up(p.departure_aerodrome)} → ${up(p.destination_aerodrome)}</h3>
+    <div class="sh-sub">${FOUND_ROUTES.length} route${FOUND_ROUTES.length>1?"s":""} found${DB.demo?" (demo sample)":" by Eurocontrol"}. Shortest time first. Tap “Use” to put it in your flight plan.</div>
+    ${FOUND_ROUTES.map((x,i)=>{ const t=+x.duration||0; return `<div class="grp rtc">
+      <div class="li"><span class="l"><b>Route ${i+1}</b></span><span class="v">${t?Math.floor(t/60)+"h "+pad(t%60)+"m":""}${x.length?" · "+esc(x.length)+" NM":""}</span></div>
+      <div class="li ta"><span class="rtx">${esc(String(x.icaoRoute).toUpperCase())}</span></div>
+      <div class="li"><button class="btn sec sm" onclick="routeOnMap(${i})">🌍 Map</button><button class="btn sm" onclick="useRoute(${i})">Use</button></div></div>`; }).join("")}
+    <div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`);
+}
+/* Split "N0100F080 LUREN B373 …" into speed/level and the route itself. */
+function splitRoute(s){
+  const parts=String(s||"").trim().toUpperCase().split(/\s+/), o={route:parts.join(" ")};
+  const m=(parts[0]||"").match(/^([NKM])(\d{3,4})(F|A|S|M|VFR)(\d{3,4})?$/);
+  if(m){ o.speedM=+Object.keys(SPEED_M).find(k=>SPEED_M[k]===m[1]); o.speed=String(+m[2]); o.levelM=+Object.keys(LEVEL_M).find(k=>LEVEL_M[k]===m[3]); if(m[4]) o.level=m[4]; o.route=parts.slice(1).join(" ")||"DCT"; }
+  return o;
+}
+function routeWith(p, x){
+  const c=Object.assign({},p), s=splitRoute(x.icaoRoute);
+  c.route_description=s.route;
+  if(s.speedM){ c.route_speed_measure=s.speedM; c.route_speed=s.speed; }
+  if(s.levelM){ c.route_level_measure=s.levelM; if(s.level) c.route_level=s.level; }
+  const t=+x.duration||0; if(t){ const mins=(Math.ceil(t*60/300)+1)*5; c.destination_total_eet=durTo(pad(Math.floor(mins/60))+pad(mins%60),c.destination_total_eet); }
+  if(x.f18_eet) c.other_information=setEET(c.other_information,x.f18_eet);
+  return c;
+}
+function useRoute(i){
+  const x=FOUND_ROUTES[i]; if(!x) return;
+  const n=routeWith(CUR,x); Object.assign(CUR,n); RT.from="form"; rtBack(); toast("Route set — EET updated");
+}
+function routeOnMap(i){ const x=FOUND_ROUTES[i]; if(x){ RT.alt=i; showRouteMap(routeWith(RT.p,x), true); } }
+
+/* Validate: AeroPlus checks the plan with Eurocontrol (IFPS) without filing it. Nothing is sent to ATC and no credit is used. */
+async function validateOnly(p){
+  const w=checkPlan(p); if(w.length) return rtMissing("Validate", w);
+  if(!DB.demo && !navigator.onLine) return toast("You need a connection to validate");
+  rtSpin("Validate", isIFR(p)?"Checking the flight plan with Eurocontrol…":"Checking the flight plan with AeroPlus…");
+  let r; const my=RT.req;
+  try{
+    if(DB.demo){ await new Promise(x=>setTimeout(x,500)); r={message:"OK",validate:true}; }
+    else r = await API.call("flightPlanService", Object.assign(toServer(p),{validate:true}));
+  }catch(e){ if(RT.req!==my) return; return sheet(`<h3>Couldn't validate</h3><div class="banner warn">${esc(isNetErr(e)?"No connection to the AeroPlus server.":e.message)}</div><div class="frow" style="margin-top:12px">${rtBackBtn()}<button class="btn" onclick="validateOnly(RT.p)">Try again</button></div>`); }
+  if(RT.req!==my) return;
+  if(r && r.error){
+    return sheet(`<h3>Not valid</h3><div class="sh-sub">${isIFR(p)?"Eurocontrol":"AeroPlus"} found ${rtErrs(r.error).length>1?"these problems":"this problem"}:</div>
+      <div class="banner warn">${rtErrs(r.error).map(esc).join("<br><br>")}</div>${r.fpl_message?`<div class="gh">Message that was checked</div><div class="msg">${esc(r.fpl_message)}</div>`:""}
+      <div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`);
+  }
+  const m=serverMsg(r); if(m) return sheet(`<h3>Couldn't validate</h3><div class="banner warn">${esc(m)}</div><div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`);
+  sheet(`<h3>Valid</h3><div class="banner ok">✔︎ ${isIFR(p)?"Eurocontrol accepts this flight plan and route.":"The flight plan is complete and correct."}${DB.demo?" (demo — simulated)":""}</div>
+    <div class="gfoot">Nothing was filed and no credit was used. File it when you're ready.</div><div class="frow" style="margin-top:12px">${rtBackBtn()}</div>`);
+}
+
+/* Show on map: route from the AeroPlus weather server, with the vertical weather profile below (like the iOS app). */
+function fplRouteMessage(p){
+  const d=parseUTC(p.departure_time)||new Date();
+  const dt=String(d.getUTCFullYear()).slice(2)+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+pad(d.getUTCHours())+pad(d.getUTCMinutes());
+  const ap=k=>{ const v=(p[k+"_aerodrome"]||"").toUpperCase(); return v==="ZZZZ"&&p[k+"_latitude"]&&p[k+"_longitude"]?ll(+p[k+"_latitude"],+p[k+"_longitude"]):v; };
+  return `${dt} ${ap("departure")} ${speedStr(p)}${levelStr(p)} ${(p.route_description||"DCT").toUpperCase().trim()} ${ap("destination")}`;
+}
+function ll(lat,lng){ const f=(v,w)=>{ const m=Math.round(Math.abs(v)*60); return String(Math.floor(m/60)).padStart(w,"0")+pad(m%60); }; return f(lat,2)+(lat<0?"S":"N")+f(lng,3)+(lng<0?"W":"E"); }
+function forecastHours(p){ const d=parseUTC(p.departure_time); return d?Math.max(0,Math.round((d-Date.now())/3600e3)):0; }
+let LEAFLET=null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(window.L);
+  if(LEAFLET) return LEAFLET;
+  return LEAFLET=new Promise((res,rej)=>{
+    const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
+    const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; s.onload=()=>res(window.L); s.onerror=()=>{ LEAFLET=null; rej(new Error("map library didn't load")); }; document.head.appendChild(s);
+  });
+}
+let RMAP=null;
+async function showRouteMap(p, alt){
+  const w=rtNeed(p,false); if(w.length) return rtMissing("Show on map", w);
+  if(!DB.demo && !navigator.onLine) return toast("You need a connection for the map");
+  const back = alt ? `<button class="btn sec" onclick="searchRoutes(RT.p)">Back to routes</button>` : rtBackBtn();
+  sheet(`<h3>${up(p.departure_aerodrome)} → ${up(p.destination_aerodrome)} <span class="rtsub">${esc(speedStr(p)+levelStr(p))}</span></h3>
+    <div id="rmap" class="rmap"><div class="rmap-wait"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div></div>
+    <div id="rprof" class="rprof"></div><div id="rsum" class="gfoot"></div>
+    <div class="frow" style="margin-top:10px">${back}</div>`, "ios full");
+  let xml; const my=RT.req;
+  try{
+    const [L] = await Promise.all([loadLeaflet().catch(e=>null), (async()=>{
+      if(DB.demo){ xml=demoProfileXML(p); return; }
+      const r=await API.call("flightPlanRouteProfile",{route:fplRouteMessage(p), forecast:String(forecastHours(p))});
+      if(r && typeof r.xml==="string") xml=r.xml; else throw new Error(serverMsg(r)||"no route from the server");
+    })()]);
+    if(RT.req!==my) return;
+    const R=parseRouteXML(xml);
+    if(!R.points.length) throw new Error(R.error||"the weather server couldn't work out this route. Check the waypoints.");
+    drawRouteMap(L,R); drawProfile(R,p); drawSummary(R,p);
+  }catch(e){
+    if(RT.req!==my) return;
+    const missing=/HTTP 404|HTTP 5\d\d|server had a problem|unexpected answer/.test(e.message);
+    document.getElementById("rmap").innerHTML=`<div class="banner warn" style="margin:12px">${missing?
+      "The map isn't connected yet. It needs the new <b>flightPlanRouteProfile</b> step on the AeroPlus server, which passes the route to the AeroPlus weather server (see the note for Aijaz)."
+      :esc(isNetErr(e)?"No connection to the AeroPlus server.":"Couldn't show the route: "+e.message)}</div>`;
+  }
+}
+function parseRouteXML(xml){
+  const doc=new DOMParser().parseFromString(String(xml||""),"text/xml"), R={points:[],path:[],firs:[],pf:[],gap:0,lengthKm:0,timeSec:0,wind:false,error:""};
+  const err=doc.querySelector("error"); if(err) R.error=err.textContent;
+  const route=doc.querySelector("route"); if(!route) return R;
+  const num=(e,a)=>+e.getAttribute(a)||0;
+  for(const e of route.children){
+    const n=e.tagName;
+    if(n==="p"||n==="pc"||n==="pi"){ const lat=num(e,"lat"), lng=+(e.getAttribute("long")||e.getAttribute("lng"))||0; R.path.push([lat,lng]);
+      if(n!=="pi") R.points.push({name:e.getAttribute("name")||"",lat,lng,climb:n==="pc",km:num(e,"length_km"),t:num(e,"time_sec"),fl:num(e,"fl"),type:num(e,"type")}); }
+    else if(n==="eet") R.firs.push({name:e.getAttribute("name"),lat:num(e,"lat"),lng:num(e,"long"),km:num(e,"length_km"),t:num(e,"time_sec")});
+    else if(n==="length_km") R.lengthKm=+e.textContent||0;
+    else if(n==="time_sec") R.timeSec=+e.textContent||0;
+    else if(n==="wind_used") R.wind=/true/i.test(e.textContent);
+    else if(n==="pf_gap_km") R.gap=+e.textContent||0;
+    else if(n==="pf"){ const f=num(e,"f"), fc=[...e.getElementsByTagName("fcst")].map(x=>({f:num(x,"f"),fz:num(x,"fz_alt_fl"),t20:num(x,"t20_alt_fl"),cape:num(x,"cape"),
+        clouds:[1,2,3,4,5,6].map(i=>x.hasAttribute("cb_"+i+"_alt_fl")?[num(x,"cb_"+i+"_alt_fl"),num(x,"ct_"+i+"_alt_fl")]:null).filter(Boolean)}));
+      fc.sort((a,b)=>Math.abs(a.f-f)-Math.abs(b.f-f)); R.pf.push({f,lat:num(e,"lat"),lng:num(e,"lng"),fc:fc[0]||null}); }
+  }
+  if(!R.lengthKm&&R.points.length) R.lengthKm=R.points[R.points.length-1].km;
+  return R;
+}
+function drawRouteMap(L,R){
+  const el=document.getElementById("rmap"); if(!el) return;
+  if(!L){ el.innerHTML=`<div class="banner warn" style="margin:12px">The map library didn't load. The profile below still works.</div>`; return; }
+  el.innerHTML=""; if(RMAP){ try{RMAP.remove();}catch(e){} }
+  RMAP=L.map(el,{zoomControl:true,attributionControl:true});
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:13,attribution:"© OpenStreetMap"}).addTo(RMAP);
+  const line=L.polyline(R.path,{color:"#2731bf",weight:4,opacity:.85}).addTo(RMAP);
+  const named=R.points.filter(x=>!x.climb), first=named[0], last=named[named.length-1];
+  named.forEach(x=>{ const end=x===first||x===last;
+    L.circleMarker([x.lat,x.lng],{radius:end?8:5,color:"#16181d",weight:end?3:2,fillColor:x===first?"#1f9d57":x===last?"#2731bf":"#fff",fillOpacity:1}).addTo(RMAP)
+     .bindTooltip(esc(x.name)+(x.fl?` · FL${String(x.fl).padStart(3,"0")}`:""),{permanent:end||named.length<=8,direction:"auto",className:"rtip"}); });
+  R.firs.forEach(f=>L.circleMarker([f.lat,f.lng],{radius:4,color:"#c0392b",weight:2,fillColor:"#fff",fillOpacity:1}).addTo(RMAP).bindTooltip("FIR "+esc(f.name),{direction:"left",className:"rtip"}));
+  RMAP.fitBounds(line.getBounds(),{padding:[28,28]});
+  setTimeout(()=>RMAP&&RMAP.invalidateSize(),250);
+}
+function drawProfile(R,p){
+  const el=document.getElementById("rprof"); if(!el) return;
+  const W=560,H=210,l=46,r=10,t=10,b=40, total=R.lengthKm||1;
+  const pts=R.points, cruise=Math.max(...pts.map(x=>x.fl),0), fcs=R.pf.map(x=>x.fc).filter(Boolean);
+  const top=Math.max(120, Math.ceil((Math.max(cruise+40, ...fcs.map(f=>Math.min(f.t20||0,300)), ...fcs.flatMap(f=>f.clouds.map(c=>Math.min(c[1],300)))))/40)*40);
+  const X=km=>l+(W-l-r)*Math.min(1,Math.max(0,km/total)), Y=fl=>t+(H-t-b)*(1-Math.min(top,Math.max(0,fl))/top);
+  let s=`<svg viewBox="0 0 ${W} ${H}" class="prof" role="img" aria-label="Vertical weather profile along the route"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa8ea"/><stop offset="1" stop-color="#d9e2f7"/></linearGradient></defs>`;
+  s+=`<rect x="${l}" y="${t}" width="${W-l-r}" height="${H-t-b}" fill="url(#sky)"/>`;
+  for(let fl=0; fl<=top; fl+=40){ s+=`<line x1="${l}" x2="${W-r}" y1="${Y(fl)}" y2="${Y(fl)}" stroke="#ffffff" stroke-opacity=".45" stroke-dasharray="4 4"/><text x="${l-5}" y="${Y(fl)+4}" text-anchor="end" class="pt">${fl?"FL"+String(fl).padStart(3,"0"):"SFC"}</text>`; }
+  const gap=R.gap||(R.pf.length>1?total/(R.pf.length-1):total), cw=Math.max(8,(W-l-r)*gap/total*.92);
+  R.pf.forEach((x,i)=>{ if(!x.fc) return; const cx=X(i*gap);
+    x.fc.clouds.forEach(([cb,ct])=>{ if(ct<=cb) return; const y1=Y(ct), y2=Y(cb), h=Math.max(4,y2-y1);
+      s+=`<rect x="${(cx-cw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${cw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(10,h/2).toFixed(1)}" fill="#fff" stroke="#6b8fd6" stroke-width="1.5" opacity=".95"/>`; });
+    if(x.fc.cape>500) s+=`<text x="${cx}" y="${Y(top)+14}" text-anchor="middle" font-size="13">⚡</text>`; });
+  const line=(k,col,lab)=>{ const q=R.pf.map((x,i)=>x.fc&&x.fc[k]?[X(i*gap),Y(x.fc[k])]:null).filter(Boolean); if(q.length<1) return "";
+    const d=q.length===1?`M${l},${q[0][1]}H${W-r}`:"M"+q.map(a=>a[0].toFixed(1)+","+a[1].toFixed(1)).join("L");
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><text x="${l+4}" y="${(q[0][1]-5).toFixed(1)}" class="pt" fill="${col}" text-anchor="start" font-weight="600">${lab}</text>`; };
+  s+=line("t20","#b2182b","−20°C")+line("fz","#c0392b","0°C");
+  s+=`<path d="M${pts.map(x=>X(x.km).toFixed(1)+","+Y(x.fl).toFixed(1)).join("L")}" fill="none" stroke="#7a1fa2" stroke-width="3" stroke-linejoin="round"/>`;
+  pts.filter(x=>!x.climb).forEach(x=>{ s+=`<circle cx="${X(x.km).toFixed(1)}" cy="${Y(x.fl).toFixed(1)}" r="3.5" fill="#7a1fa2"/>`; });
+  const dep=parseUTC(p.departure_time), named=pts.filter(x=>!x.climb), lab=[]; let lastX=-99;
+  named.forEach((x,i)=>{ const px=X(x.km); if(i!==named.length-1 && px-lastX<70) return; if(i===named.length-1 && lab.length && px-lastX<70) lab.pop(); lab.push(x); lastX=px; });
+  lab.forEach(x=>{ const px=X(x.km), tm=dep?new Date(dep.getTime()+x.t*1000):null, a=px<l+30?"start":px>W-r-30?"end":"middle";
+    s+=`<line x1="${px}" x2="${px}" y1="${H-b}" y2="${H-b+4}" stroke="#6a7596"/><text x="${px}" y="${H-b+16}" text-anchor="${a}" class="pt">${esc(x.name)}</text>${tm?`<text x="${px}" y="${H-b+30}" text-anchor="${a}" class="pt">${pad(tm.getUTCHours())}:${pad(tm.getUTCMinutes())}</text>`:""}`; });
+  s+=`</svg>`;
+  const hasWx=fcs.length>0;
+  el.innerHTML=s+(hasWx?"":`<div class="gfoot" style="margin-top:4px">No weather forecast available for this route and time (the forecast covers about the next 24 hours). Route and flight path are shown.</div>`)+(DB.demo?`<div class="gfoot">Demo: sample weather, not a real forecast.</div>`:"");
+}
+function drawSummary(R,p){
+  const el=document.getElementById("rsum"); if(!el) return;
+  const nm=Math.round(R.lengthKm/1.852), mins=Math.round(R.timeSec/60), dep=parseUTC(p.departure_time);
+  const eet=R.firs.map(f=>{ const m=(Math.ceil(f.t/300)+1)*5; return esc(f.name)+pad(Math.floor(m/60))+pad(m%60); }).join(" ");
+  el.innerHTML=`<b>${nm} NM</b> · <b>${Math.floor(mins/60)}h ${pad(mins%60)}m</b> en route${R.wind?" (with forecast wind)":" (no wind)"}${dep?` · ETA ${(d=>pad(d.getUTCHours())+":"+pad(d.getUTCMinutes()))(new Date(dep.getTime()+R.timeSec*1000))} UTC`:""}${eet?`<br>FIR boundaries: EET/${eet}`:""}`;
+}
+
+/* Demo data (demo mode only — clearly labelled as sample) */
+const DEMO_AP={FVFA:[-18.0959,25.839],FBKE:[-17.8329,25.1624],FBMN:[-19.9726,23.4311],FYKM:[-17.6344,24.1767],FANS:[-25.5,30.9133]};
+function demoRoutes(p){
+  const lv=levelStr(p), sp=speedStr(p);
+  return { route_1:{duration:"95",length:"160",icaoRoute:`${sp}${lv} DCT`}, route_2:{duration:"102",length:"171",icaoRoute:`${sp}${lv} DCT ${ll(-18.6,24.9)} DCT`} };
+}
+function demoProfileXML(p){
+  const a=DEMO_AP[(p.departure_aerodrome||"").toUpperCase()], z=DEMO_AP[(p.destination_aerodrome||"").toUpperCase()];
+  if(!a||!z) return `<response code="200"><error>Demo mode: the map preview has sample coordinates only for ${Object.keys(DEMO_AP).join(", ")}.</error></response>`;
+  const R=6371, rad=x=>x*Math.PI/180, dist=Math.round(2*R*Math.asin(Math.sqrt(Math.sin(rad(z[0]-a[0])/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(z[0]))*Math.sin(rad(z[1]-a[1])/2)**2)));
+  const kmh=(+p.route_speed||110)*1.852, fl=+p.route_level||45, n=8, gap=dist/(n-1), at=f=>[a[0]+(z[0]-a[0])*f,a[1]+(z[1]-a[1])*f];
+  let x=`<response code="200"><route><p name="${p.departure_aerodrome}" lat="${a[0]}" long="${a[1]}" length_km="0" time_sec="0" fl="35"/>`;
+  const c=Math.min(.25,40/dist); x+=`<pc name="${p.departure_aerodrome}" lat="${at(c)[0]}" long="${at(c)[1]}" length_km="${dist*c}" time_sec="${dist*c/kmh*3600}" fl="${fl}"/>`;
+  x+=`<pc name="${p.destination_aerodrome}" lat="${at(1-c)[0]}" long="${at(1-c)[1]}" length_km="${dist*(1-c)}" time_sec="${dist*(1-c)/kmh*3600}" fl="${fl}"/>`;
+  x+=`<p name="${p.destination_aerodrome}" lat="${z[0]}" long="${z[1]}" length_km="${dist}" time_sec="${dist/kmh*3600}" fl="35"/>`;
+  x+=`<length_km>${dist}</length_km><time_sec>${dist/kmh*3600}</time_sec><wind_used>false</wind_used><pf_gap_km>${gap}</pf_gap_km>`;
+  for(let i=0;i<n;i++){ const q=at(i/(n-1)), cb=80+((i*37)%30), ct=cb+20+((i*53)%40);
+    x+=`<pf f="1" lat="${q[0]}" lng="${q[1]}"><fcst f="0" fz_alt_fl="${158+i}" t20_alt_fl="244" cape="${i===5?800:0}"${i%3!==2?` cb_1_alt_fl="${cb}" ct_1_alt_fl="${ct}"`:""}/></pf>`; }
+  return x+`</route></response>`;
+}
+
 function sheet(html,cls){ document.getElementById("sheetMount").innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)closeSheet()"><div class="sheet ${cls||"ios"}"><div class="grab"></div><button class="sheet-x" aria-label="Close" onclick="closeSheet()">×</button>${html}</div></div>`; }
-function closeSheet(){ document.getElementById("sheetMount").innerHTML=""; }
+function closeSheet(){ RT.req=(RT.req||0)+1; document.getElementById("sheetMount").innerHTML=""; }
 function ask(title,msg,ok){ return new Promise(res=>{ window.__askDone=v=>{ closeSheet(); res(v); };
   sheet(`<h3>${esc(title)}</h3><div class="sh-sub">${esc(msg)}</div><div class="frow"><button class="btn sec" onclick="__askDone(false)">Cancel</button><button class="btn" style="background:var(--warn)" onclick="__askDone(true)">${esc(ok)}</button></div>`); }); }
 let toastT; function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("on"),2400); }

@@ -1,0 +1,15 @@
+items:[
+{
+height:480,
+partType:5,
+typeid:19,
+uuid:"3C009264-A315-4085-A9CB-6F1AEC2C24BB"
+}
+],
+name:"flightPlanRouteProfile",
+paperPrintScale:100,
+showInMenu:true,
+size:"640,480",
+styleName:"piperpilots",
+typeid:3,
+uuid:"F683B884-8F0D-4D43-B475-A1DA51FC1136"

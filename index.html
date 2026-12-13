@@ -292,7 +292,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-13 i";
+const APP_VERSION = "2026-12-13 j";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1027,6 +1027,50 @@ function cloudSVG(x0,w,y1,y2,fill,stroke,seed){
   const el=(q,extra)=>q[0]==="c"?`<circle cx="${f(q[1])}" cy="${f(q[2])}" r="${f(q[3]+extra)}"/>`:`<rect x="${f(q[1]-extra)}" y="${f(q[2]-extra)}" width="${f(q[3]+2*extra)}" height="${f(q[4]+2*extra)}" rx="${f(q[5]+extra)}"/>`;
   return `<g fill="${stroke}">${sh.map(q=>el(q,1.5)).join("")}</g><g fill="${fill}">${sh.map(q=>el(q,0)).join("")}</g>`;
 }
+/* Clouds as one soft, continuous mass: tops/bases flow smoothly between forecast points,
+   colour shifts gradually with CAPE (white → grey → slate), puffy tops and a fluffy underside. */
+function cloudMass(cols,Y,cw,xmin,xmax){
+  const f=v=>v.toFixed(1), rnd=i=>{ const v=Math.sin(i*12.9898+4.1)*43758.5453; return v-Math.floor(v); };
+  const capeCol=c=>mix("#ffffff","#4a5268",Math.min(1,Math.max(0,(c-200)/1800)));
+  const maxL=Math.max(0,...cols.map(c=>c.fc?c.fc.clouds.length:0)); let out="", gid=0;
+  // colour gradient along the route
+  const stops=cols.map(c=>`<stop offset="${f(((c.x-xmin)/(xmax-xmin))*100)}%" stop-color="${capeCol(c.fc?c.fc.cape:0)}"/>`).join("");
+  out+=`<defs><linearGradient id="cfill" gradientUnits="userSpaceOnUse" x1="${xmin}" x2="${xmax}" y1="0" y2="0">${stops}</linearGradient>
+    <linearGradient id="cshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1d2440" stop-opacity=".18"/></linearGradient>
+    <filter id="csoft" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter></defs>`;
+  for(let k=0;k<maxL;k++){
+    // runs of neighbouring columns that have layer k
+    let run=[]; const runs=[];
+    cols.forEach(c=>{ const L=c.fc&&c.fc.clouds.slice().sort((a,b)=>a[0]-b[0])[k]; if(L&&L[1]>L[0]) run.push({x:c.x,b:Y(L[0]),t:Y(L[1])}); else { if(run.length) runs.push(run); run=[]; } });
+    if(run.length) runs.push(run);
+    runs.forEach(rn=>{
+      // sample tops/bases every 3px with smooth (cosine) interpolation, tapering at the ends
+      const x0=rn[0].x-cw*.5, x1=rn[rn.length-1].x+cw*.5, smp=[];
+      for(let x=x0;x<=x1;x+=3){
+        let i=0; while(i<rn.length-1&&rn[i+1].x<x) i++;
+        const A=rn[i], B=rn[Math.min(i+1,rn.length-1)], u=B.x===A.x?0:Math.min(1,Math.max(0,(x-A.x)/(B.x-A.x))), e=(1-Math.cos(u*Math.PI))/2;
+        let t=A.t+(B.t-A.t)*e, bb=A.b+(B.b-A.b)*e; const mid=(t+bb)/2, edge=Math.min(x-x0,x1-x)/(cw*.5);
+        if(edge<1){ const q=Math.sqrt(Math.max(0,edge)); t=mid-(mid-t)*q; bb=mid+(bb-mid)*Math.max(.35,q); }
+        smp.push([x,t,Math.max(bb,t+6)]);
+      }
+      // puffs along the top, small puffs along the base
+      const sh=[]; let x=x0+4, n=0;
+      while(x<x1-2){ const j=Math.min(smp.length-1,Math.round((x-x0)/3)), [_,t,bb]=smp[j], hh=bb-t;
+        const r=Math.min(14,Math.max(4,hh*.45))*(.75+rnd(n+k*31)*.55); sh.push(["c",x,t+r*.95,r]); x+=r*(1.05+rnd(n+7)*.35); n++; }
+      x=x0+6; n=0;
+      while(x<x1-4){ const j=Math.min(smp.length-1,Math.round((x-x0)/3)), [_,t,bb]=smp[j], hh=bb-t;
+        const r=Math.min(6,Math.max(2.5,hh*.18))*(.7+rnd(n+k*17+50)*.6); sh.push(["c",x,bb-r*.55,r]); x+=r*(1.4+rnd(n+70)*.5); n++; }
+      const body="M"+smp.map(p=>f(p[0])+","+f(p[1]+Math.min(9,(p[2]-p[1])*.45))).join("L")+"L"+smp.slice().reverse().map(p=>f(p[0])+","+f(p[2]-1.5)).join("L")+"Z";
+      const el=(q,e)=>`<circle cx="${f(q[1])}" cy="${f(q[2])}" r="${f(q[3]+e)}"/>`;
+      out+=`<g opacity=".97"><g fill="#5f78b8" opacity=".55" filter="url(#csoft)"><path d="${body}" stroke="#5f78b8" stroke-width="3"/>${sh.map(q=>el(q,1.4)).join("")}</g>
+        <g fill="url(#cfill)"><path d="${body}"/>${sh.map(q=>el(q,0)).join("")}</g></g>`;
+      // soft vertical shading on top of the mass
+      const minT=Math.min(...smp.map(p=>p[1]))-16, maxB=Math.max(...smp.map(p=>p[2]))+4; gid++;
+      out+=`<clipPath id="cc${k}_${gid}"><path d="${body}"/>${sh.map(q=>el(q,0)).join("")}</clipPath><rect x="${f(x0-16)}" y="${f(minT)}" width="${f(x1-x0+32)}" height="${f(maxB-minT)}" fill="url(#cshade)" clip-path="url(#cc${k}_${gid})"/>`;
+    });
+  }
+  return out;
+}
 function drawProfile(R,p){
   const el=document.getElementById("rprof"); if(!el) return;
   const W=560,H=210,l=46,r=10,t=10,b=40, total=R.lengthKm||1;
@@ -1038,11 +1082,8 @@ function drawProfile(R,p){
   for(let fl=0; fl<=top; fl+=40){ s+=`<line x1="${l}" x2="${W-r}" y1="${Y(fl)}" y2="${Y(fl)}" stroke="#ffffff" stroke-opacity=".45" stroke-dasharray="4 4"/><text x="${l-5}" y="${Y(fl)+4}" text-anchor="end" class="pt">${fl?"FL"+String(fl).padStart(3,"0"):"SFC"}</text>`; }
   s+=`<g clip-path="url(#plotclip)">`;
   const gap=R.gap||(R.pf.length>1?total/(R.pf.length-1):total), cw=Math.max(14,(W-l-r)*gap/total*1.04);
-  R.pf.forEach((x,i)=>{ if(!x.fc) return; const cx=X(i*gap);
-    const k=Math.min(1,Math.max(0,(x.fc.cape-200)/1800)), fill=mix("#ffffff","#4a5268",k), stroke=mix("#6b8fd6","#2e3448",k);
-    x.fc.clouds.forEach(([cb,ct])=>{ if(ct<=cb) return; const y1=Y(ct), y2=Y(cb);
-      s+=cloudSVG(cx-cw/2,cw,y1,Math.max(y2,y1+8),fill,stroke,i*7+cb); });
-    if(x.fc.cape>=1500&&x.fc.clouds.length) s+=`<text x="${cx}" y="${(Y(Math.min(...x.fc.clouds.map(c=>c[0])))-5).toFixed(1)}" text-anchor="middle" font-size="12">⚡</text>`; });
+  s+=cloudMass(R.pf.map((x,i)=>({x:X(i*gap),fc:x.fc})),Y,cw,l,W-r);
+  R.pf.forEach((x,i)=>{ if(x.fc&&x.fc.cape>=1500&&x.fc.clouds.length) s+=`<text x="${X(i*gap)}" y="${(Y(Math.min(...x.fc.clouds.map(c=>c[0])))-4).toFixed(1)}" text-anchor="middle" font-size="12">⚡</text>`; });
   const line=(k,col,lab)=>{ const q=R.pf.map((x,i)=>x.fc&&x.fc[k]?[X(i*gap),Y(x.fc[k])]:null).filter(Boolean); if(q.length<1) return "";
     const d=q.length===1?`M${l},${q[0][1]}H${W-r}`:"M"+q.map(a=>a[0].toFixed(1)+","+a[1].toFixed(1)).join("L");
     return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><text x="${l+4}" y="${(q[0][1]-5).toFixed(1)}" class="pt" fill="${col}" text-anchor="start" font-weight="600">${lab}</text>`; };
@@ -1080,9 +1121,9 @@ function demoProfileXML(p){
   x+=`<pc name="${p.destination_aerodrome}" lat="${at(1-c)[0]}" long="${at(1-c)[1]}" length_km="${dist*(1-c)}" time_sec="${dist*(1-c)/kmh*3600}" fl="${fl}"/>`;
   x+=`<p name="${p.destination_aerodrome}" lat="${z[0]}" long="${z[1]}" length_km="${dist}" time_sec="${dist/kmh*3600}" fl="35"/>`;
   x+=`<length_km>${dist}</length_km><time_sec>${dist/kmh*3600}</time_sec><wind_used>false</wind_used><pf_gap_km>${gap}</pf_gap_km>`;
-  const cape=[0,0,300,1100,2300,900,0,0];
-  for(let i=0;i<n;i++){ const q=at(i/(n-1)), cb=70+((i*37)%30), ct=i===4?250:i===3||i===5?cb+70:cb+20+((i*53)%30);
-    x+=`<pf f="1" lat="${q[0]}" lng="${q[1]}"><fcst f="0" fz_alt_fl="${158+i}" t20_alt_fl="244" cape="${cape[i]}"${i!==1&&i!==7?` cb_1_alt_fl="${cb}" ct_1_alt_fl="${ct}"`:""}/></pf>`; }
+  const cape=[0,0,300,1100,1900,800,0,0], tops=[0,95,105,125,150,130,110,0], bases=[0,75,72,68,62,66,72,0];
+  for(let i=0;i<n;i++){ const q=at(i/(n-1)), cb=bases[i], ct=tops[i];
+    x+=`<pf f="1" lat="${q[0]}" lng="${q[1]}"><fcst f="0" fz_alt_fl="${158+i}" t20_alt_fl="244" cape="${cape[i]}"${ct?` cb_1_alt_fl="${cb}" ct_1_alt_fl="${ct}"`:""}/></pf>`; }
   return x+`</route></response>`;
 }
 

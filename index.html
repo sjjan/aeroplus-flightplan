@@ -292,7 +292,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-13 k";
+const APP_VERSION = "2026-12-13 l";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1059,7 +1059,6 @@ function drawProfile(R,p){
   s+=`<g clip-path="url(#plotclip)">`;
   const gap=R.gap||(R.pf.length>1?total/(R.pf.length-1):total), cw=Math.max(14,(W-l-r)*gap/total*1.04);
   s+=softClouds(R.pf.map((x,i)=>({x:X(i*gap),fc:x.fc})),Y,(W-l-r)*gap/total);
-  R.pf.forEach((x,i)=>{ if(x.fc&&x.fc.cape>=1500&&x.fc.clouds.length) s+=`<text x="${X(i*gap)}" y="${(Y(Math.min(...x.fc.clouds.map(c=>c[0])))-4).toFixed(1)}" text-anchor="middle" font-size="12">⚡</text>`; });
   const line=(k,col,lab)=>{ const q=R.pf.map((x,i)=>x.fc&&x.fc[k]?[X(i*gap),Y(x.fc[k])]:null).filter(Boolean); if(q.length<1) return "";
     const d=q.length===1?`M${l},${q[0][1]}H${W-r}`:"M"+q.map(a=>a[0].toFixed(1)+","+a[1].toFixed(1)).join("L");
     return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><text x="${l+4}" y="${(q[0][1]-5).toFixed(1)}" class="pt" fill="${col}" text-anchor="start" font-weight="600">${lab}</text>`; };

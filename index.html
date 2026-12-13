@@ -280,7 +280,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-13 c";
+const APP_VERSION = "2026-12-13 d";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -398,6 +398,7 @@ async function doLogin(){
   const u=document.getElementById("luser").value.trim(), p=document.getElementById("lpass").value;
   const err=document.getElementById("loginErr"); err.classList.remove("on");
   if(!u||!p){ showErr("Enter your username and password."); return; }
+  if(u.toLowerCase()==="test"&&p==="test"){ DB.user={username:"test",firstName:"Demo",lastName:"Pilot",userId:0,isAdmin:false,demoOnly:true}; setPw(p,false); startDemo(); showApp(); renderAll(); toast("Demo mode"); return; }
   const btn=document.getElementById("loginBtn"); btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try{
     const r=await API.call("userDetails",{},{username:u,password:p});
@@ -417,7 +418,8 @@ function showErr(m){ const e=document.getElementById("loginErr"); e.textContent=
 function syncNow(silent){ if(SYNCING) return SYNCING; SYNCING=doSync(silent).finally(()=>{SYNCING=null;}); return SYNCING; }
 async function doSync(silent){
   if(!DB.user) return;
-  const dirty=DB.plans.filter(p=>p._dirty);
+  if(DB.user.demoOnly){ if(!DB.demo) startDemo(); renderAll(); return; }
+  const dirty=DB.plans.filter(p=>p._dirty&&!p._demo);
   LAST_ERR="";
   try{
     const params={load:{}};
@@ -427,7 +429,8 @@ async function doSync(silent){
     // ids for newly saved plans
     if(r.save){ dirty.forEach((p,i)=>{ const s=r.save["row_"+(i+1)]; if(s&&+s.flight_plan_id>0){ p.flight_plan_id=+s.flight_plan_id; p._dirty=false; } }); }
     const server=API.rows(r.load).map(fromServer);
-    const keep=DB.plans.filter(p=>p._dirty||p._local);          // not yet on the server
+    if(DB.demo){ DB.demo=false; DB.plans=DB.plans.filter(p=>!p._demo); }
+    const keep=DB.plans.filter(p=>(p._dirty||p._local)&&!p._demo);          // not yet on the server
     const ids=new Set(keep.map(p=>String(p.flight_plan_id)));
     DB.plans=server.filter(p=>!ids.has(String(p.flight_plan_id))).concat(keep).filter(p=>!(p.is_deleted==1&&!p._dirty));
     if(r.flight_plans_count!=null) DB.credits=+r.flight_plans_count;
@@ -436,16 +439,64 @@ async function doSync(silent){
     if(!silent) toast("Synced with AeroPlus");
   }catch(e){
     LAST_ERR=(isNetErr(e)?"No connection to the server":"Server: "+e.message)+" ("+new Date().toLocaleTimeString(LOCALE,{hour:"2-digit",minute:"2-digit"})+")";
+    if(!DB.demo && !DB.plans.some(p=>!p._demo)) startDemo();
     setOnline(!isNetErr(e)); save(); renderAll();
-    if(!silent) toast(isNetErr(e)?"Can't reach server — working offline":"Sync issue — see Settings");
+    if(!silent) toast(DB.demo?"Server unavailable — showing demo flight plans":isNetErr(e)?"Can't reach server — working offline":"Sync issue — see Settings");
   }
 }
 function fromServer(r){ const p=Object.assign({},r); delete p.username; delete p.password; delete p.device_token; delete p.validate; p.flight_plan_id=+r.flight_plan_id||0; p._dirty=false; delete p._local; return p; }
 function toServer(p){ const o={}; for(const k in p){ if(k.startsWith("_")||k==="atc_log"||k==="cust_imm_json") continue; o[k]=p[k]==null?"":String(p[k]); }
   o.flight_plan_id=String(p.flight_plan_id>0?p.flight_plan_id:0); o.is_deleted=String(p.is_deleted||0); return o; }
 
+
+/* ---------- Demo mode: sample data while the server can't deliver flight plans ---------- */
+function demoPlans(){
+  const H=3600e3, now=Date.now(), at=(h,m)=>{ const d=new Date(now+h*H); d.setUTCMinutes(m||0,0,0); return fmtUTC(d); };
+  const dur=x=>"2000-01-01 "+x.slice(0,2)+":"+x.slice(2);
+  const ac={
+    ZSBOY:{aircraft_type_of_aircraft:"C182",aircraft_equipment1:"SDFGY",aircraft_equipment2:"S",route_speed:"110",info_endurance:dur("0530"),info_aircraft_color_and_marks:"WHITE BLUE"},
+    ZSDRP:{aircraft_type_of_aircraft:"C210",aircraft_equipment1:"SDFGRY",aircraft_equipment2:"S",route_speed:"140",info_endurance:dur("0600"),info_aircraft_color_and_marks:"WHITE RED"},
+    ZSJOE:{aircraft_type_of_aircraft:"C182",aircraft_equipment1:"SDFGY",aircraft_equipment2:"S",route_speed:"110",info_endurance:dur("0530"),info_aircraft_color_and_marks:"WHITE GREEN"},
+    ZSKFC:{aircraft_type_of_aircraft:"BE35",aircraft_equipment1:"SDFGY",aircraft_equipment2:"S",route_speed:"140",info_endurance:dur("0500"),info_aircraft_color_and_marks:"WHITE GOLD"},
+    ZSERO:{aircraft_type_of_aircraft:"C172",aircraft_equipment1:"SDFGY",aircraft_equipment2:"S",route_speed:"105",info_endurance:dur("0430"),info_aircraft_color_and_marks:"WHITE BLUE"}
+  };
+  const base={aircraft_flight_rules:2,aircraft_type_of_flight:1,aircraft_number:1,aircraft_wake_turbulence:1,route_speed_measure:1,route_level_measure:5,radio_vhf:1,radio_elt:1,survive:1,survive_desert:1,jackets:0,is_deleted:0,_demo:1};
+  const pic=(DB.user&&((DB.user.firstName||"")+" "+(DB.user.lastName||"")).trim().toUpperCase())||"S TER WELLE";
+  const msg=(type,text,hAgo)=>({row_1:{message_type:type,message:text,message_time_seconds:String(Math.round((now-hAgo*H)/1000))}});
+  const DLV="Your message was successfully delivered to the responsible ARO.";
+  let n=0;
+  const fp=(reg,dep,dst,time,eet,route,extra)=>Object.assign({},base,ac[reg],{_lid:"demo_"+(++n),flight_plan_id:0,is_template:0,aircraft_id:reg,departure_aerodrome:dep,destination_aerodrome:dst,departure_time:time,destination_total_eet:dur(eet),route_description:route||"DCT",info_persons_on_board:String(2+n%3),info_pilot_in_command:pic,status:0},extra||{});
+  const plans=[
+    fp("ZSBOY","FBMN","FBKR",at(22,0),"0040","DCT",{destination_altn_aerodrome:"FBMN"}),
+    fp("ZSDRP","FBKR","FVFA",at(26,30),"0115","DCT",{destination_altn_aerodrome:"FBKE"}),
+    fp("ZSJOE","FVFA","FVBM",at(46,0),"0140","DCT FVDE DCT",{destination_altn_aerodrome:"FVKB"}),
+    fp("ZSERO","FBMN","FVFA",at(3,30),"0130","DCT",{status:2,atc_log:msg("DLV",DLV,1)}),
+    fp("ZSKFC","FANS","FAHL",at(1,0),"0110","DCT",{status:1}),
+    fp("ZSBOY","FBKE","FBPM",at(-20,0),"0125","DCT",{status:2,atc_log:msg("DLV",DLV,22)}),
+    fp("ZSDRP","FBKE","FBPM",at(-20,0),"0120","DCT",{status:0,atc_log:msg("DUP","Duplicate flight plan: a plan for this flight already exists.",22)}),
+    fp("ZSBOY","FBKE","FVFA",at(-44,0),"0050","DCT",{status:2,is_cancel:1,atc_log:msg("CNL","Flight plan cancelled.",45)}),
+    fp("ZSJOE","FANS","FAHL",at(-70,30),"0055","DCT",{status:2,is_depart:1,route_level_measure:2,route_level:"35",atc_log:msg("DEP","Departure message delivered.",70)}),
+    fp("ZSKFC","FANS","FAHL",at(-70,30),"0050","DCT",{status:2,is_arrive:1,route_level_measure:2,route_level:"35",atc_log:msg("ARR","Arrival message delivered.",69)}),
+    fp("ZSERO","FYLS","FYKM",at(-96,15),"0145","DCT",{}),
+    fp("ZSDRP","FYLS","FYKM",at(-96,10),"0130","DCT",{})
+  ];
+  const tpls=Object.keys(ac).map(reg=>Object.assign({},base,ac[reg],{_lid:"demo_ac_"+reg,flight_plan_id:0,is_template:1,aircraft_id:reg,title:reg,status:0}));
+  return plans.concat(tpls);
+}
+function startDemo(){ DB.demo=true; DB.plans=demoPlans(); DB.credits=25; save(); }
+function demoFiled(p,kind){
+  const t=Math.round(Date.now()/1000), r=Object.assign({},p);
+  const map={file:["DLV","Demo: in real use this goes to the responsible ARO. Nothing was sent."],delay:["DLA","Demo: delay message (not sent)."],depart:["DEP","Demo: departure message (not sent)."],arrive:["ARR","Demo: arrival message (not sent)."],cancel:["CNL","Demo: cancel message (not sent)."]};
+  r.status=2; if(kind==="cancel") r.is_cancel=1; if(kind==="depart") r.is_depart=1; if(kind==="arrive") r.is_arrive=1;
+  const rows=atcRows(p); rows.push({message_type:map[kind][0],message:map[kind][1],message_time_seconds:String(t)});
+  r.atc_log={}; rows.forEach((m,i)=>r.atc_log["row_"+(i+1)]=m);
+  r._demo=1; r._lid=p._lid||uid(); r._dirty=false; r.response="202";
+  if(kind==="file") DB.credits=Math.max(0,(DB.credits||1)-1);
+  return r;
+}
+
 /* ---------- List ---------- */
-let FILTER="upcoming";
+let FILTER="all";
 function plansOnly(){ return DB.plans.filter(p=>p.is_template!=1&&p.is_deleted!=1); }
 function templates(){ return DB.plans.filter(p=>p.is_template==1&&p.is_deleted!=1); }
 function lastAtc(p){ const rows=atcRows(p); return rows.length?rows[rows.length-1]:null; }
@@ -455,6 +506,7 @@ function statusInfo(p){
   if(p.is_template==1) return ["tpl","Aircraft"];
   const t=atcText(lastAtc(p)).toUpperCase();
   if(/REJ/.test(t)) return ["bad","Rejected"];
+  if(/DUP/.test(t)) return ["bad","Duplicated"];
   if(p.is_cancel==1) return ["bad","Flight cancelled"];
   if(p.is_arrive==1) return ["ok","Arrived"];
   if(p.is_depart==1) return ["ok","Departed"];
@@ -468,7 +520,7 @@ const up = v => esc(String(v||"").toUpperCase());
 function planRow(p){
   const d=parseUTC(p.departure_time), [c,t]=statusInfo(p), id=p._lid||p.flight_plan_id;
   if(p.is_template==1) return `<div class="fr" onclick="openPlan('${id}')">
-    <div class="st1"><b>${up(p.aircraft_id)}</b> <span class="m" style="color:#8a93a6">· ${esc(p.title||"")}</span></div>
+    <div class="st1"><b>${up(p.aircraft_id)}</b>${p.title&&String(p.title).toUpperCase()!==String(p.aircraft_id).toUpperCase()?` <span style="color:#8a93a6">· ${esc(p.title)}</span>`:""}</div>
     <div class="g"><span>${up(p.aircraft_type_of_aircraft)}/${WAKE[+p.aircraft_wake_turbulence]||"L"}</span><span>${up(p.aircraft_equipment1)}/${up(p.aircraft_equipment2)}</span><span>${speedStr(p)}</span></div><span class="chev">›</span></div>`;
   return `<div class="fr" onclick="openPlan('${id}')">
     <div class="st1"><span class="stdot ${c}"></span><span class="stx ${c}">${t}</span></div>
@@ -486,7 +538,7 @@ function renderPlans(){
   const L=sets[FILTER];
   const sb=LAST_ERR&&LAST_ERR.startsWith("Server")?`<div class="banner warn" style="margin-bottom:10px">AeroPlus couldn't load your flight plans: ${esc(LAST_ERR.slice(8))}. You can still prepare plans here; they sync when the server works again.</div>`:"";
   document.getElementById("planCount").textContent=DB.credits!=null?DB.credits+" credits":"";
-  document.getElementById("planList").innerHTML=(L.length?L.map(planRow).join(""):`<div class="empty-state">${FILTER==="upcoming"?"No upcoming flight plans.<br>Tap + to make one.":"Nothing here."}</div>`); document.getElementById("planList").insertAdjacentHTML("beforebegin",""); const sbx=document.getElementById("srvBanner"); if(sbx) sbx.innerHTML=sb;
+  document.getElementById("planList").innerHTML=(L.length?L.map(planRow).join(""):`<div class="empty-state">${FILTER==="upcoming"?"No upcoming flight plans.<br>Tap + to make one.":"Nothing here."}</div>`); document.getElementById("planList").insertAdjacentHTML("beforebegin",""); const sbx=document.getElementById("srvBanner"); if(sbx) sbx.innerHTML=DB.demo?`<div class="banner warn" style="margin:4px 0 6px"><b>Demo mode</b> — sample flight plans${DB.user&&DB.user.demoOnly?"":" because AeroPlus can't deliver yours right now"}. Filing and messages are only simulated; nothing is sent to ATC.</div>`:sb;
 }
 function renderTemplates(){
   const T=templates().sort((a,b)=>String(a.title||a.aircraft_id).localeCompare(String(b.title||b.aircraft_id)));
@@ -646,7 +698,7 @@ function formChanged(force){
 }
 function formErr(msg){ const e=document.getElementById("f_err"); if(!e){ toast(msg); return; } e.innerHTML=msg; e.classList.toggle("on",!!msg); if(msg) e.scrollIntoView({block:"center",behavior:"smooth"}); }
 function storePlan(p){
-  p._dirty=true; p.aircraft_id=(p.aircraft_id||"").toUpperCase().replace(/[\s-]/g,"");
+  p._dirty=!DB.demo; if(DB.demo){ p._demo=1; if(!p._lid) p._lid=uid(); } p.aircraft_id=(p.aircraft_id||"").toUpperCase().replace(/[\s-]/g,"");
   const i=DB.plans.findIndex(x=>String(x._lid||x.flight_plan_id)===String(p._lid||p.flight_plan_id));
   if(i>=0) DB.plans[i]=p; else DB.plans.push(p); save(); renderAll();
 }
@@ -662,6 +714,7 @@ async function savePlan(andFile){
 /* ---------- Validate & file ---------- */
 async function fileFlow(p){
   const w=checkPlan(p); if(w.length){ VIEWED=p; openForm(p); setTimeout(()=>formErr("Still missing or wrong:<br>• "+w.map(esc).join("<br>• ")),50); return; }
+  if(DB.demo){ VIEWED=p; return confirmFile(p); }
   if(!navigator.onLine){ toast("You need a connection to file a flight plan"); return; }
   sheet(`<h3>Validate flight plan</h3><div class="sh-sub">Checking with AeroPlus…</div><div style="text-align:center;padding:20px"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div>`);
   try{
@@ -669,18 +722,21 @@ async function fileFlow(p){
     if(r&&r.error){ sheet(`<h3>Not valid yet</h3><div class="banner warn">${esc(r.error)}</div>${r.fpl_message?`<div class="msg">${esc(r.fpl_message)}</div>`:""}
       <div class="frow" style="margin-top:12px"><button class="btn sec" onclick="closeSheet()">Close</button><button class="btn" onclick="openForm(VIEWED)">Edit</button></div>`); VIEWED=p; return; }
     if(r&&r.message&&!/^OK$/i.test(r.message)&&r.code!=="piper.api.message.ok") throw new Error(r.message);
-    VIEWED=p;
+    VIEWED=p; confirmFile(p);
+  }catch(e){ sheet(`<h3>Couldn't validate</h3><div class="banner warn">${esc(isNetErr(e)?"No connection to the AeroPlus server.":e.message)}</div><button class="btn sec" onclick="closeSheet()">Close</button>`); }
+}
+function confirmFile(p){
     const d=parseUTC(p.departure_time);
-    sheet(`<h3>File this flight plan?</h3>
+    sheet(`<h3>File this flight plan?</h3>${DB.demo?'<div class="banner warn">Demo mode — filing is only simulated. Nothing is sent to ATC.</div>':''}
       <div class="banner info">Valid. Filing sends it to ATC via AeroPlus and uses 1 credit${DB.credits!=null?" (you have "+DB.credits+")":""}.</div>
       <div class="kv"><span class="k">Flight</span><span class="v">${esc(p.aircraft_id)} · ${esc(p.departure_aerodrome)} → ${esc(p.destination_aerodrome)}</span></div>
       <div class="kv"><span class="k">Off-block</span><span class="v">${d?fmtDay(d)+" "+hhmmUTC(d)+" UTC":""}</span></div>
       <div class="msg" style="margin-top:10px">${esc(icaoMessage(p))}</div>
       <div class="frow" style="margin-top:14px"><button class="btn sec" onclick="closeSheet()">Not now</button><button class="btn" style="background:var(--ok)" id="fileBtn" onclick="doFile()">File now</button></div>`);
-  }catch(e){ sheet(`<h3>Couldn't validate</h3><div class="banner warn">${esc(isNetErr(e)?"No connection to the AeroPlus server.":e.message)}</div><button class="btn sec" onclick="closeSheet()">Close</button>`); }
 }
 async function doFile(){
   const p=VIEWED, b=document.getElementById("fileBtn"); b.disabled=true; b.innerHTML='<span class="spin"></span>';
+  if(DB.demo){ applyFileResult(p,demoFiled(p,"file"),"Flight plan filed (demo)"); return; }
   try{
     const r=await API.call("flightPlanAdd",toServer(p));
     applyFileResult(p,r,"Flight plan filed");
@@ -689,15 +745,15 @@ async function doFile(){
 function applyFileResult(p,r,okText){
   if(r&&r.message&&!r.flight_plan_id){ sheet(`<h3>Not filed</h3><div class="banner warn">${esc(r.message)}</div><button class="btn sec" onclick="closeSheet()">Close</button>`); return; }
   if(r&&r.error){ sheet(`<h3>Not filed</h3><div class="banner warn">${esc(r.error)}</div>${r.fpl_message?`<div class="msg">${esc(r.fpl_message)}</div>`:""}<button class="btn sec" style="margin-top:10px" onclick="closeSheet()">Close</button>`); return; }
-  const fresh=fromServer(r); delete fresh.response; delete fresh.message;
+  const fresh=r._demo?Object.assign({},r):fromServer(r); delete fresh.response; delete fresh.message;
   const i=DB.plans.indexOf(p); if(i>=0) DB.plans[i]=fresh; else DB.plans.push(fresh);
   if(r.flight_plans_count!=null) DB.credits=+r.flight_plans_count;
   save(); renderAll();
-  const ok=String(r.response)==="202"||String(r.response)==="FPL_OK";
-  sheet(`<h3>${ok?okText:"Sent — waiting for ATC"}</h3><div class="banner ${ok?"info":"warn"}">${ok?"AeroPlus has sent it. ATC replies (ACK/REJ) appear on the flight plan.":"Server answer: "+esc(r.response||"")}</div><div class="msg">${esc(icaoMessage(fresh))}</div><button class="btn" style="margin-top:12px" onclick="closeSheet()">Done</button>`);
+  const ok=!!r._demo||String(r.response)==="202"||String(r.response)==="FPL_OK";
+  sheet(`<h3>${ok?okText:"Sent — waiting for ATC"}</h3><div class="banner ${ok?"info":"warn"}">${r._demo?"Demo mode — nothing was sent to ATC.":ok?"AeroPlus has sent it. ATC replies (ACK/REJ) appear on the flight plan.":"Server answer: "+esc(r.response||"")}</div><div class="msg">${esc(icaoMessage(fresh))}</div><button class="btn" style="margin-top:12px" onclick="closeSheet()">Done</button>`);
 }
 async function atcAction(kind){
-  const p=VIEWED; if(!navigator.onLine){ toast("You need a connection for this"); return; }
+  const p=VIEWED; if(!DB.demo&&!navigator.onLine){ toast("You need a connection for this"); return; }
   const names={delay:"Send a delay (DLA)",depart:"Report departure (DEP)",arrive:"Report arrival (ARR)",cancel:"Cancel flight plan (CNL)"};
   if(kind==="delay"){
     const d=parseUTC(p.departure_time)||new Date();
@@ -714,6 +770,7 @@ async function sendAtc(kind){
   o.is_cancel=kind==="cancel"?"1":"0"; o.is_depart=kind==="depart"?"1":"0"; o.is_arrive=kind==="arrive"?"1":"0";
   if(kind==="delay"){ const dt=document.getElementById("dl_d").value, t=document.getElementById("dl_t").value; const [y,m,d]=dt.split("-").map(Number),[h,mi]=t.split(":").map(Number);
     o.delay_time=fmtUTC(new Date(Date.UTC(y,m-1,d,h,mi))); o.current_departure_time=o.delay_time; }
+  if(DB.demo){ const r=demoFiled(Object.assign({},p,kind==="delay"?{departure_time:o.delay_time}:{}),kind); applyFileResult(p,r,{delay:"Delay sent (demo)",depart:"Departure reported (demo)",arrive:"Arrival reported (demo)",cancel:"Flight plan cancelled (demo)"}[kind]); return; }
   sheet(`<h3>Sending…</h3><div style="text-align:center;padding:20px"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div>`);
   try{ const r=await API.call("flightPlanAdd",o); applyFileResult(p,r,{delay:"Delay sent",depart:"Departure reported",arrive:"Arrival reported",cancel:"Flight plan cancelled"}[kind]); }
   catch(e){ sheet(`<h3>Not sent</h3><div class="banner warn">${esc(isNetErr(e)?"No connection to the AeroPlus server.":e.message)}</div><button class="btn sec" onclick="viewPlan(VIEWED)">Back</button>`); }
@@ -734,7 +791,7 @@ function copyPlan(reverse){
 function saveAsTemplate_unused(){ const c=cleanCopy(VIEWED); c.is_template=1; c.title=(c.aircraft_id||"")+" "+(c.departure_aerodrome||"")+"–"+(c.destination_aerodrome||""); openForm(c); }
 async function deletePlan(){
   const p=VIEWED; if(!(await ask("Delete?","The "+(p.is_template==1?"template":"flight plan")+" is removed here and in AeroPlus.","Delete"))){ viewPlan(p); return; }
-  if(p._local&&!(p.flight_plan_id>0)) DB.plans=DB.plans.filter(x=>x!==p); else { p.is_deleted=1; p._dirty=true; }
+  if(p._demo||(p._local&&!(p.flight_plan_id>0))) DB.plans=DB.plans.filter(x=>x!==p); else { p.is_deleted=1; p._dirty=true; }
   save(); renderAll(); toast("Deleted"); syncNow(true);
 }
 
@@ -769,7 +826,7 @@ function ask(title,msg,ok){ return new Promise(res=>{ window.__askDone=v=>{ clos
 let toastT; function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("on"),2400); }
 async function logout(){ const n=DB.plans.filter(p=>p._dirty).length;
   if(!(await ask("Sign out?",n?n+" change(s) aren't synced yet. They stay on this device.":"You can sign in again at any time.","Sign out"))) return;
-  const last=DB.user?DB.user.username:""; clearPw(); DB.user=null; save(); document.getElementById("luser").value=last;
+  const last=DB.user?DB.user.username:""; clearPw(); DB.user=null; if(DB.demo){ DB.demo=false; DB.plans=DB.plans.filter(x=>!x._demo); } save(); document.getElementById("luser").value=last;
   document.getElementById("app").classList.add("hidden"); document.getElementById("login").classList.remove("hidden"); document.body.classList.remove("app"); document.getElementById("lpass").value=""; }
 
 /* ---------- Updates + offline (service worker, same as AeroPlus Deco/Schedule) ---------- */

@@ -168,6 +168,39 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
 .log-row{border-top:1px solid #eef1f6;padding:9px 0;font-size:13px}.log-row:first-child{border-top:none}
 .log-row .h{font-weight:700}.log-row .t{color:var(--muted);font-size:11.5px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+/* ---- iOS-style grouped lists (as in the AeroPlus FlightPlan iOS app) ---- */
+.gh{font-size:12px;font-weight:600;color:#8a93a6;text-transform:uppercase;letter-spacing:.05em;margin:16px 14px 6px}
+.grp{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05)}
+.li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-top:1px solid #edf0f5;font-size:15px;color:var(--ink);cursor:default}
+.grp>.li:first-child,.grp>div:first-child>.li:first-child{border-top:none}
+.li>span.l{flex:1;white-space:nowrap}
+.li>.v{color:var(--muted);text-align:right;font-size:15px}
+.li input,.li select{border:none;background:transparent;text-align:right;font:inherit;font-size:15px;color:var(--blue);padding:11px 0;min-width:0;width:55%;outline:none;-webkit-appearance:none;appearance:none}
+.li select{direction:rtl;width:auto;max-width:60%}
+.li input.short{width:70px}.li select.short{width:auto}
+.li input[type=date]{width:128px;flex:none}.li input[type=time]{width:78px;flex:none}
+.li input::placeholder{color:#b6bdcb}
+.li.tap{cursor:pointer}.li.tap::after{content:"›";color:#c1c7d2;font-size:20px;margin-left:2px}
+.li.tap.red{color:var(--warn)}
+.li.ta{flex-direction:column;align-items:stretch;padding:10px 14px}
+.li.ta textarea{border:none;outline:none;resize:vertical;font:inherit;font-size:15px;color:var(--ink);min-height:44px;padding:4px 0;background:transparent;text-transform:uppercase}
+.li .sw{transform:scale(.9)}
+.gfoot{font-size:12px;color:#8a93a6;margin:6px 14px 0}
+.sheet.ios h3{margin:6px 40px 4px 4px}
+.stx{font-weight:600}.stx.ok{color:var(--ok)}.stx.bad{color:var(--warn)}.stx.wait{color:var(--amber)}.stx.tpl{color:var(--blue)}
+.stdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.stdot.ok{background:var(--ok)}.stdot.bad{background:var(--warn)}.stdot.wait{background:var(--amber)}.stdot.tpl{background:var(--blue)}
+.fr{padding:10px 14px;border-top:1px solid #edf0f5;cursor:pointer;display:grid;grid-template-columns:1fr auto;column-gap:8px}
+.fr:first-child{border-top:none}
+.fr .st1{grid-column:1/3;font-size:14px;margin-bottom:3px}
+.fr .g{display:grid;grid-template-columns:1.15fr .8fr 1fr;font-size:13.5px;row-gap:1px;color:var(--ink)}
+.fr .g b{color:#1f2a6e;font-weight:600}.fr .g .m{color:#8a93a6}
+.fr .g{grid-column:1;grid-row:2}.fr .chev{align-self:center;color:#c1c7d2;font-size:22px;grid-column:2;grid-row:2}
+.li.ta textarea::placeholder{text-transform:none;color:#b6bdcb}
+.fr .g .pic{grid-column:1/3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.msg{font-size:12px}
 </style>
 </head>
 <body>
@@ -203,15 +236,15 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
 
   <div class="page on" id="page-plans">
     <div class="wrap">
-      <div class="chips" id="planFilter"></div>
-      <div class="card"><h2>Flight plans <span class="sect-tag" id="planCount"></span></h2><div id="planList"></div></div>
+      <div class="chips" id="planFilter"></div><div id="srvBanner"></div>
+      <div class="gh" style="display:flex;justify-content:space-between"><span>Flight plans</span><span id="planCount" style="text-transform:none"></span></div><div class="grp" id="planList"></div>
     </div>
   </div>
 
   <div class="page" id="page-tpl">
     <div class="wrap">
-      <div class="card"><h2>Templates <span class="sect-tag">aircraft &amp; routes</span></h2><div id="tplList"></div>
-        <small class="hint">A template holds an aircraft (equipment, colours, endurance…) or a route you fly often. Tap one to start a new flight plan from it.</small></div>
+      <div class="gh">Aircraft</div><div class="grp" id="tplList"></div>
+        <div class="gfoot">Each aircraft holds its type, equipment, speed, endurance, colours and survival kit. Tap one to start a new flight plan with it, or + to add an aircraft.</div>
     </div>
   </div>
 
@@ -227,7 +260,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
   <button class="fab" id="fab" onclick="fabAction()">+</button>
   <div class="tabbar">
     <button class="tab on" data-pg="plans" onclick="go('plans')"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V4a1.5 1.5 0 0 0-3 0v4.5l-8 5v2l8-2.5V18l-2.5 2v1.5L11.5 20l4 1.5V20L13 18v-5z"/></svg></span><span class="lb">Flight plans</span></button>
-    <button class="tab" data-pg="tpl" onclick="go('tpl')"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg></span><span class="lb">Templates</span></button>
+    <button class="tab" data-pg="tpl" onclick="go('tpl')"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg></span><span class="lb">Aircraft</span></button>
     <button class="tab" data-pg="set" onclick="go('set')"><span class="ic"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span class="lb">Settings</span></button>
   </div>
 </div>
@@ -247,7 +280,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-13 b";
+const APP_VERSION = "2026-12-13 c";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -418,22 +451,32 @@ function templates(){ return DB.plans.filter(p=>p.is_template==1&&p.is_deleted!=
 function lastAtc(p){ const rows=atcRows(p); return rows.length?rows[rows.length-1]:null; }
 function atcRows(p){ const a=p.atc_log; if(!a||typeof a!=="object") return []; const rows=API.rows(a); return rows.sort((x,y)=>(+x.message_time_seconds||0)-(+y.message_time_seconds||0)); }
 function atcText(m){ if(!m) return ""; return m.message_type||m.message_kind||m.type||m.atc_message_type||""; }
-function statusBadge(p){
-  if(p.is_template==1) return '<span class="st tpl">template</span>';
-  const a=lastAtc(p), t=atcText(a).toUpperCase();
-  if(/REJ/.test(t)) return '<span class="st rej">rejected</span>';
-  if(p.is_cancel==1) return '<span class="st draft">cancelled</span>';
-  if(+p.status===2) return `<span class="st sent">${/ACK/.test(t)?"acknowledged":"filed"}</span>`;
-  if(+p.status===1) return '<span class="st wait">waiting</span>';
-  return `<span class="st draft">${p._dirty?"not synced":"not filed"}</span>`;
+function statusInfo(p){
+  if(p.is_template==1) return ["tpl","Aircraft"];
+  const t=atcText(lastAtc(p)).toUpperCase();
+  if(/REJ/.test(t)) return ["bad","Rejected"];
+  if(p.is_cancel==1) return ["bad","Flight cancelled"];
+  if(p.is_arrive==1) return ["ok","Arrived"];
+  if(p.is_depart==1) return ["ok","Departed"];
+  if(+p.status===2) return ["ok",/ACK/.test(t)?"Acknowledged":"Successfully delivered"];
+  if(+p.status===1) return ["wait","Waiting"];
+  return ["bad",p._dirty?"Not synced":"Not sent"];
 }
+function statusBadge(p){ const [c,t]=statusInfo(p); return `<span class="stx ${c}">${t}</span>`; }
+const ddmm = d => `${pad(d.getUTCDate())}-${pad(d.getUTCMonth()+1)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+const up = v => esc(String(v||"").toUpperCase());
 function planRow(p){
-  const d=parseUTC(p.departure_time);
-  return `<div class="row" onclick="openPlan('${p._lid||p.flight_plan_id}')">
-    <div class="bar" style="background:${+p.status===2?"var(--ok)":+p.status===1?"var(--amber)":"var(--blue)"}"></div>
-    <div class="meta"><div class="t1">${esc((p.departure_aerodrome||"????").toUpperCase())} → ${esc((p.destination_aerodrome||"????").toUpperCase())} · ${esc((p.aircraft_id||"").toUpperCase())}${statusBadge(p)}</div>
-      <div class="t2">${p.is_template==1?esc(p.title||p.aircraft_type_of_aircraft||"Template"):(d?fmtDay(d)+" · "+hhmmUTC(d)+" UTC":"no time set")}${durOf(p.destination_total_eet)?" · EET "+durOf(p.destination_total_eet):""}</div></div>
-    <div class="rt">${RULES[+p.aircraft_flight_rules]||""}${levelStr(p)?"<br>"+levelStr(p):""}</div></div>`;
+  const d=parseUTC(p.departure_time), [c,t]=statusInfo(p), id=p._lid||p.flight_plan_id;
+  if(p.is_template==1) return `<div class="fr" onclick="openPlan('${id}')">
+    <div class="st1"><b>${up(p.aircraft_id)}</b> <span class="m" style="color:#8a93a6">· ${esc(p.title||"")}</span></div>
+    <div class="g"><span>${up(p.aircraft_type_of_aircraft)}/${WAKE[+p.aircraft_wake_turbulence]||"L"}</span><span>${up(p.aircraft_equipment1)}/${up(p.aircraft_equipment2)}</span><span>${speedStr(p)}</span></div><span class="chev">›</span></div>`;
+  return `<div class="fr" onclick="openPlan('${id}')">
+    <div class="st1"><span class="stdot ${c}"></span><span class="stx ${c}">${t}</span></div>
+    <div class="g">
+      <span><span class="m">From</span> <b>${up(p.departure_aerodrome)||"····"}</b></span><span><span class="m">To</span> <b>${up(p.destination_aerodrome)||"····"}</b></span><span><b>${d?ddmm(d):"--"}</b></span>
+      <span><b>${up(p.aircraft_id)}</b></span><span>${RULES[+p.aircraft_flight_rules]||"V"}-${({I:"IFR",V:"VFR",Y:"Y",Z:"Z"})[RULES[+p.aircraft_flight_rules]||"V"]}</span><span>${speedStr(p)}</span>
+      <span class="m pic">${up(p.info_pilot_in_command)}</span><span>${levelStr(p)}</span>
+    </div><span class="chev">›</span></div>`;
 }
 function renderPlans(){
   const now=Date.now()-3*3600e3;
@@ -443,11 +486,11 @@ function renderPlans(){
   const L=sets[FILTER];
   const sb=LAST_ERR&&LAST_ERR.startsWith("Server")?`<div class="banner warn" style="margin-bottom:10px">AeroPlus couldn't load your flight plans: ${esc(LAST_ERR.slice(8))}. You can still prepare plans here; they sync when the server works again.</div>`:"";
   document.getElementById("planCount").textContent=DB.credits!=null?DB.credits+" credits":"";
-  document.getElementById("planList").innerHTML=sb+(L.length?L.map(planRow).join(""):`<div class="empty-state">${FILTER==="upcoming"?"No upcoming flight plans.<br>Tap + to make one, or start from a template.":"Nothing here."}</div>`);
+  document.getElementById("planList").innerHTML=(L.length?L.map(planRow).join(""):`<div class="empty-state">${FILTER==="upcoming"?"No upcoming flight plans.<br>Tap + to make one.":"Nothing here."}</div>`); document.getElementById("planList").insertAdjacentHTML("beforebegin",""); const sbx=document.getElementById("srvBanner"); if(sbx) sbx.innerHTML=sb;
 }
 function renderTemplates(){
   const T=templates().sort((a,b)=>String(a.title||a.aircraft_id).localeCompare(String(b.title||b.aircraft_id)));
-  document.getElementById("tplList").innerHTML=T.length?T.map(planRow).join(""):'<div class="empty-state">No templates yet. Open a flight plan and choose “Save as template”.</div>';
+  document.getElementById("tplList").innerHTML=T.length?T.map(planRow).join(""):'<div class="empty-state">No aircraft yet. Tap + to add one.</div>';
 }
 
 /* ---------- Plan form ---------- */
@@ -470,101 +513,136 @@ function fabAction(){ const on=document.querySelector(".page.on").id; if(on==="p
 function newPlanChooser(){
   const T=templates();
   if(!T.length){ openForm(blankPlan()); return; }
-  sheet(`<h3>New flight plan</h3><div class="sh-sub">Start from a template, or from an empty form.</div>
-    ${T.map(t=>`<div class="row" onclick="openForm(fromTemplate(findPlan('${t._lid||t.flight_plan_id}')))"><div class="bar"></div><div class="meta"><div class="t1">${esc(t.title||t.aircraft_id)}</div><div class="t2">${esc((t.aircraft_id||"").toUpperCase())} · ${esc(t.aircraft_type_of_aircraft||"")}${t.departure_aerodrome?" · "+esc(t.departure_aerodrome)+" → "+esc(t.destination_aerodrome||""):""}</div></div><div class="rt">›</div></div>`).join("")}
-    <button class="btn sec" style="margin-top:12px" onclick="openForm(blankPlan())">Empty flight plan</button>`);
+  sheet(`<h3>New flight plan</h3><div class="gh">Choose aircraft</div><div class="grp">
+    ${T.map(t=>`<div class="li tap" onclick="openForm(fromTemplate(findPlan('${t._lid||t.flight_plan_id}')))"><span class="l"><b>${up(t.aircraft_id)}</b></span><span class="v">${up(t.aircraft_type_of_aircraft)} ${esc(t.title&&t.title.toUpperCase()!==String(t.aircraft_id).toUpperCase()?"· "+t.title:"")}</span></div>`).join("")}
+    </div><div class="grp" style="margin-top:14px"><div class="li tap" onclick="openForm(Object.assign(blankPlan(),{_other:1}))"><span class="l">Other aircraft</span></div></div>`);
 }
 function openPlan(id){ const p=findPlan(id); if(!p) return; viewPlan(p); }
+function kv(l,v){ return `<div class="li"><span class="l">${l}</span><span class="v">${v||""}</span></div>`; }
 function viewPlan(p){
-  const d=parseUTC(p.departure_time), filed=+p.status>=1;
-  const log=atcRows(p);
-  sheet(`<h3>${esc((p.departure_aerodrome||"").toUpperCase())} → ${esc((p.destination_aerodrome||"").toUpperCase())} ${statusBadge(p)}</h3>
-    <div class="sh-sub">${esc((p.aircraft_id||"").toUpperCase())}${d?" · "+fmtDay(d)+" "+hhmmUTC(d)+" UTC":""}${p.is_template==1&&p.title?" · "+esc(p.title):""}</div>
-    <div class="msg">${esc(icaoMessage(p))}</div>
-    ${log.length?`<div class="sec-h">ATC messages</div><div class="card" style="padding:6px 14px">${log.map(m=>`<div class="log-row"><div class="h">${esc(atcText(m)||"Message")}</div><div class="t">${m.message_time_seconds?new Date(+m.message_time_seconds*1000).toLocaleString(LOCALE,{timeZone:"UTC"})+" UTC":""}</div>${m.message||m.message_text||m.text?`<div>${esc(m.message||m.message_text||m.text)}</div>`:""}</div>`).join("")}</div>`:""}
-    <div class="actions">
-      ${p.is_template==1?`<button class="btn" onclick="openForm(fromTemplate(CURV()))">Use template</button><button class="btn sec" onclick="openForm(CURV())">Edit</button>`
-        :filed?`<button class="btn sec" onclick="atcAction('delay')">Delay</button><button class="btn sec" onclick="atcAction('depart')">Departed</button><button class="btn sec" onclick="atcAction('arrive')">Arrived</button><button class="btn ghost" onclick="atcAction('cancel')">Cancel plan</button>`
-        :`<button class="btn sec" onclick="openForm(CURV())">Edit</button><button class="btn" onclick="fileFlow(CURV())">Validate &amp; file</button>`}
-      <button class="btn sec" onclick="copyPlan(false)">Duplicate</button><button class="btn sec" onclick="copyPlan(true)">Return flight</button>
-      ${p.is_template!=1?`<button class="btn sec" onclick="saveAsTemplate()">Save as template</button>`:""}
-      ${!filed||p.is_template==1?`<button class="btn ghost" onclick="deletePlan()">Delete</button>`:""}
-    </div>`);
   VIEWED=p;
+  const d=parseUTC(p.departure_time), filed=+p.status>=1 && p.is_cancel!=1, tpl=p.is_template==1, log=atcRows(p);
+  const eet=durOf(p.destination_total_eet), end=durOf(p.info_endurance);
+  const eta=d&&eet?new Date(d.getTime()+(+eet.slice(0,2)*60+ +eet.slice(2))*60000):null;
+  const hm=x=>x?x.slice(0,2)+"h "+x.slice(2)+"m":"";
+  const [c,t]=statusInfo(p);
+  sheet(`<h3>${tpl?"Aircraft "+up(p.aircraft_id):"Flight plan"}</h3>
+    ${tpl?"":`<div class="grp" style="margin-top:12px"><div class="li"><span class="l stx ${c}">${t}</span></div>
+      ${log.length?`<div class="li tap" onclick="showAtc()"><span class="l">FPL messages</span><span class="v">${log.length}</span></div>`:""}</div>
+    <div class="gh">Time (UTC) estimates</div><div class="grp">
+      ${kv("Date",d?`${pad(d.getUTCDate())}-${pad(d.getUTCMonth()+1)}-${d.getUTCFullYear()}`:"")}
+      ${kv("Estimated departure time",d?`${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`:"")}
+      ${kv("Estimated arrival time",eta?`${pad(eta.getUTCHours())}:${pad(eta.getUTCMinutes())}`:"")}</div>`}
+    ${filed?`<div class="gh">Send message</div><div class="grp">
+      <div class="li tap" onclick="atcAction('delay')"><span class="l">Delay flight</span></div>
+      <div class="li tap" onclick="atcAction('depart')"><span class="l">Report departure</span></div>
+      <div class="li tap" onclick="atcAction('arrive')"><span class="l">Report arrival</span></div>
+      <div class="li tap red" onclick="atcAction('cancel')"><span class="l">Cancel flight plan</span></div></div>`:""}
+    <div class="gh">Aircraft</div><div class="grp">${kv("Aircraft",up(p.aircraft_id))}${kv("Type",up(p.aircraft_type_of_aircraft)+" / "+(WAKE[+p.aircraft_wake_turbulence]||"L"))}${kv("Equipment",up(p.aircraft_equipment1)+" / "+up(p.aircraft_equipment2))}</div>
+    ${tpl?"":`<div class="gh">Departure</div><div class="grp">${kv("Departure",up(p.departure_aerodrome))}${p.departure_aerodrome==="ZZZZ"?kv("DEP/",up(p.departure_description)):""}${kv("UTC Time",d?fmtUTC(d).split(" ").map((x,i)=>i?x:x.split("-").reverse().join("-")).join(" "):"")}</div>
+    <div class="gh">Destination</div><div class="grp">${kv("Destination",up(p.destination_aerodrome))}${p.destination_aerodrome==="ZZZZ"?kv("DEST/",up(p.destination_description)):""}${kv("Alternate",up(p.destination_altn_aerodrome))}${kv("2nd Alternate",up(p.destination_altn2_aerodrome))}</div>`}
+    <div class="gh">Flight parameters</div><div class="grp">${kv("Cruising speed",speedStr(p))}${kv("Cruising level",levelStr(p))}${kv("Flight rules",(RULES[+p.aircraft_flight_rules]||"V"))}${kv("Type of flight",TYPES[+p.aircraft_type_of_flight]||"G")}</div>
+    ${tpl?"":`<div class="gh">Route</div><div class="grp"><div class="li ta"><span style="font-size:15px">${up(p.route_description||"DCT")}</span></div>${kv("EET",hm(eet))}</div>`}
+    <div class="gh">Other info</div><div class="grp">${p.other_information?`<div class="li ta"><span style="font-size:14px">${up(p.other_information)}</span></div>`:""}${kv("Endurance",hm(end))}${tpl?"":kv("Persons on board",p.info_persons_on_board_tbn==1?"TBN":String(+p.info_persons_on_board||0).padStart(3,"0"))}${kv("Colour and markings",up(p.info_aircraft_color_and_marks))}</div>
+    ${tpl?"":`<div class="gh">Pilot in command</div><div class="grp">${kv("Name",up(p.info_pilot_in_command))}${kv("Phone",esc(p.info_pilot_phone_number||""))}</div>`}
+    <details style="margin-top:14px"><summary class="gh" style="cursor:pointer;margin-left:14px">ICAO message</summary><div class="msg">${esc(icaoMessage(p))}</div></details>
+    <div class="acts">
+      ${tpl?`<button class="btn" onclick="openForm(fromTemplate(CURV()))">New flight plan</button><button class="btn sec" onclick="openForm(CURV())">Edit aircraft</button>`
+        :filed?"":`<button class="btn sec" onclick="openForm(CURV())">Edit</button><button class="btn" onclick="fileFlow(CURV())">Validate &amp; file</button>`}
+      ${tpl?"":`<button class="btn sec" onclick="copyPlan(false)">Duplicate</button><button class="btn sec" onclick="copyPlan(true)">Return flight</button>`}
+      ${!filed||tpl?`<button class="btn ghost" onclick="deletePlan()">Delete</button>`:""}
+    </div>`);
+}
+function showAtc(){
+  const p=VIEWED, log=atcRows(p);
+  sheet(`<h3>FPL messages</h3>${log.map(m=>`<div class="gh">${m.message_time_seconds?new Date(+m.message_time_seconds*1000).toLocaleString(LOCALE,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+" ("+new Date(+m.message_time_seconds*1000).toISOString().slice(11,16)+" UTC)":""}</div>
+    <div class="grp"><div class="li"><span class="l stx ${/REJ/i.test(atcText(m))?"bad":"ok"}">${esc(atcText(m)||"Message")}</span></div>${m.message||m.message_text||m.text?`<div class="li ta"><span style="font-size:14px">${esc(m.message||m.message_text||m.text)}</span></div>`:""}</div>`).join("")}
+    <button class="btn sec" style="margin-top:14px" onclick="viewPlan(VIEWED)">Back</button>`);
 }
 let VIEWED=null; const CURV=()=>VIEWED;
 
-function seg(name, map, cur, labels){ return `<div class="seg" data-f="${name}">${Object.entries(map).map(([k,v])=>`<button class="${+cur===+k?"on":""}" onclick="segPick(this,'${name}',${k})">${labels?labels[v]||v:v}</button>`).join("")}</div>`; }
-function segPick(b,name,v){ b.parentNode.querySelectorAll("button").forEach(x=>x.classList.remove("on")); b.classList.add("on"); CUR[name]=v; formChanged(); }
-function tog(name,label){ return `<div class="toggle"><span>${label}</span><button class="sw ${CUR[name]==1?"on":""}" onclick="this.classList.toggle('on');CUR['${name}']=this.classList.contains('on')?1:0;formChanged()"></button></div>`; }
-function inp(name,label,o={}){ const v=CUR[name]==null?"":CUR[name];
-  return `<div class="fld"><label>${label}</label><input id="f_${name}" value="${esc(v)}" ${o.up?'class="up" autocapitalize="characters"':''} ${o.num?'inputmode="numeric"':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} oninput="CUR['${name}']=${o.up?"this.value.toUpperCase().replace(/\\s+$/,'')":"this.value"};formChanged()"></div>`; }
-function durInp(name,label){ return `<div class="fld"><label>${label}</label><input id="f_${name}" inputmode="numeric" placeholder="hhmm" maxlength="4" value="${esc(durOf(CUR[name]))}" oninput="CUR['${name}']=durTo(this.value.replace(/\\D/g,''),CUR['${name}']);formChanged()"></div>`; }
-
-function openForm(p){
-  CUR=JSON.parse(JSON.stringify(p));
-  const d=parseUTC(CUR.departure_time)||new Date();
-  const tpl=CUR.is_template==1;
-  sheet(`<h3>${tpl?(CUR.flight_plan_id||CUR._local&&!CUR._new?"Template":"New template"):(p.flight_plan_id>0?"Edit flight plan":"New flight plan")}</h3>
-    ${tpl?inp("title","Template name",{ph:"e.g. PH-ABC C172 or EHLE–EHTX"}):""}
-    <div class="sec-h">Aircraft <span class="ic">items 7–10</span></div>
-    <div class="frow">${inp("aircraft_id","Aircraft ID",{up:1,ph:"PHABC"})}${inp("aircraft_type_of_aircraft","Type",{up:1,ph:"C172"})}</div>
-    <div class="fld"><label>Flight rules</label>${seg("aircraft_flight_rules",RULES,CUR.aircraft_flight_rules)}</div>
-    <div class="fld"><label>Type of flight</label>${seg("aircraft_type_of_flight",TYPES,CUR.aircraft_type_of_flight)}</div>
-    <div class="frow"><div class="fld"><label>Wake</label>${seg("aircraft_wake_turbulence",WAKE,CUR.aircraft_wake_turbulence)}</div>${inp("aircraft_number","Number of aircraft",{num:1})}</div>
-    <div class="frow">${inp("aircraft_equipment1","Equipment (COM/NAV)",{up:1,ph:"SDFGY"})}${inp("aircraft_equipment2","Surveillance",{up:1,ph:"S"})}</div>
-    ${tpl?"":`<div class="sec-h">Departure <span class="ic">item 13 · times in UTC</span></div>
-    <div class="frow">${inp("departure_aerodrome","From",{up:1,ph:"EHLE"})}<div class="fld"><label>Off-block (UTC)</label><input type="time" id="f_deptime" value="${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}" onchange="setDep()"></div></div>
-    <div class="fld"><label>Date (DOF)</label><input type="date" id="f_depdate" value="${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}" onchange="setDep()"></div>
-    <div class="mini" id="f_local"></div>`}
-    ${tpl?`<div class="frow">${inp("departure_aerodrome","Usual departure",{up:1})}${inp("destination_aerodrome","Usual destination",{up:1})}</div>`:""}
-    <div id="f_depzz">${CUR.departure_aerodrome==="ZZZZ"?inp("departure_description","Departure place (DEP/)",{up:1}):""}</div>
-    <div class="sec-h">Route <span class="ic">item 15</span></div>
-    <div class="fld"><label>Speed</label>${seg("route_speed_measure",SPEED_M,CUR.route_speed_measure,{N:"Knots",M:"Mach",K:"km/h"})}</div>
-    ${inp("route_speed","Cruising speed",{num:1,ph:"110"})}
-    <div class="fld"><label>Level</label>${seg("route_level_measure",LEVEL_M,CUR.route_level_measure,{F:"FL",A:"Alt",S:"S",M:"M",VFR:"VFR"})}</div>
-    <div id="f_lvl">${+CUR.route_level_measure===5?"":inp("route_level","Level (FL/hundreds of ft)",{num:1,ph:"045"})}</div>
-    <div class="fld"><label>Route</label><textarea id="f_route" class="up" autocapitalize="characters" oninput="CUR.route_description=this.value.toUpperCase();formChanged()" placeholder="DCT or SPY DCT ...">${esc(CUR.route_description||"")}</textarea></div>
-    ${tpl?"":`<div class="sec-h">Destination <span class="ic">item 16</span></div>
-    <div class="frow">${inp("destination_aerodrome","To",{up:1,ph:"EHTX"})}${durInp("destination_total_eet","Total EET")}</div>
-    <div id="f_destzz">${CUR.destination_aerodrome==="ZZZZ"?inp("destination_description","Destination place (DEST/)",{up:1}):""}</div>
-    <div class="frow">${inp("destination_altn_aerodrome","Alternate 1",{up:1})}${inp("destination_altn2_aerodrome","Alternate 2",{up:1})}</div>`}
-    <div class="sec-h">Other information <span class="ic">item 18</span></div>
-    <div class="fld"><label>Item 18</label><textarea class="up" autocapitalize="characters" oninput="CUR.other_information=this.value.toUpperCase();formChanged()" placeholder="PBN/... OPR/... (DOF is added for you)">${esc(CUR.other_information||"")}</textarea></div>
-    ${inp("info_remarks","Remarks (RMK/)",{up:1})}
-    <div class="sec-h">Supplementary <span class="ic">item 19</span></div>
-    <div class="frow">${durInp("info_endurance","Endurance")}${inp("info_persons_on_board","Persons on board",{num:1})}</div>
-    ${tog("info_persons_on_board_tbn","POB to be notified (TBN)")}
-    ${tog("radio_uhf","UHF 243.0")}${tog("radio_vhf","VHF 121.5")}${tog("radio_elt","ELT")}
-    ${tog("survive","Survival equipment")}
-    ${tog("jackets","Life jackets")}
-    <details class="adv"><summary>Survival, jackets and dinghies details</summary><div class="body">
-      ${tog("survive_polar","Polar")}${tog("survive_desert","Desert")}${tog("survive_maritime","Maritime")}${tog("survive_jungle","Jungle")}
-      ${tog("jackets_light","Jackets with light")}${tog("jackets_fluores","Fluorescein")}${tog("jackets_uhf","Jackets UHF")}${tog("jackets_vhf","Jackets VHF")}
-      <div class="frow">${inp("dinghies_number","Dinghies",{num:1})}${inp("dinghies_capacity","Capacity",{num:1})}</div>
-      ${tog("dinghies_cover","Covered")}${inp("dinghies_color","Dinghy colour",{up:1})}
-    </div></details>
-    ${inp("info_aircraft_color_and_marks","Aircraft colour and markings",{up:1,ph:"WHITE BLUE"})}
-    <div class="frow">${inp("info_pilot_in_command","Pilot in command",{up:1})}${inp("info_pilot_phone_number","Pilot phone",{ph:"+31…"})}</div>
-    <div class="sec-h">ICAO message</div>
-    <div class="msg" id="f_msg"></div>
+function rIn(name,label,o={}){ const v=CUR[name]==null?"":CUR[name];
+  return `<label class="li"><span class="l">${label}</span><input id="f_${name}" class="${o.cls||""}" value="${esc(v)}" ${o.up?'autocapitalize="characters" style="text-transform:uppercase"':''} ${o.num?'inputmode="numeric"':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.max?`maxlength="${o.max}"`:''} oninput="CUR['${name}']=${o.up?"this.value.toUpperCase().trim()":"this.value"};formChanged()"></label>`; }
+function rDur(name,label){ return `<label class="li"><span class="l">${label}</span><input id="f_${name}" class="short" inputmode="numeric" placeholder="hhmm" maxlength="4" value="${esc(durOf(CUR[name]))}" oninput="CUR['${name}']=durTo(this.value.replace(/\\D/g,''),CUR['${name}']);formChanged()"></label>`; }
+function rSel(name,label,map,names){ return `<label class="li"><span class="l">${label}</span><select id="f_${name}" onchange="CUR['${name}']=+this.value;formChanged()">${Object.entries(map).map(([k,v])=>`<option value="${k}" ${+CUR[name]===+k?"selected":""}>${names&&names[v]?names[v]:v}</option>`).join("")}</select></label>`; }
+function rTog(name,label){ return `<div class="li"><span class="l">${label}</span><button type="button" class="sw ${CUR[name]==1?"on":""}" onclick="this.classList.toggle('on');CUR['${name}']=this.classList.contains('on')?1:0;formChanged()"></button></div>`; }
+function rTa(name,label,ph){ return `<div class="li ta"><span style="font-size:12px;color:#8a93a6">${label}</span><textarea rows="2" placeholder="${esc(ph||"")}" autocapitalize="characters" oninput="CUR['${name}']=this.value.toUpperCase();formChanged()">${esc(CUR[name]||"")}</textarea></div>`; }
+const AC_FIELDS=["aircraft_id","aircraft_type_of_aircraft","aircraft_wake_turbulence","aircraft_number","aircraft_equipment1","aircraft_equipment2","aircraft_type_of_flight","aircraft_flight_rules","route_speed","route_speed_measure","route_level","route_level_measure","info_endurance","info_aircraft_color_and_marks","radio_uhf","radio_vhf","radio_elt","survive","survive_polar","survive_desert","survive_maritime","survive_jungle","jackets","jackets_light","jackets_fluores","jackets_uhf","jackets_vhf","dinghies_number","dinghies_capacity","dinghies_cover","dinghies_color","other_information","aircraft_tracking_source","aircraft_tracking_api_key"];
+function pickAircraft(id){ if(!id) return; const t=findPlan(id); if(!t) return; AC_FIELDS.forEach(k=>{ if(t[k]!=null&&t[k]!=="") CUR[k]=t[k]; }); openForm(CUR,true); }
+function openForm(p,keep){
+  CUR=keep?p:JSON.parse(JSON.stringify(p));
+  const d=parseUTC(CUR.departure_time)||new Date(), tpl=CUR.is_template==1, T=templates();
+  const SPN={N:"Knots (N)",M:"Mach (M)",K:"km/h (K)"}, LVN={F:"Flight level (F)",A:"Altitude (A)",S:"Metric FL (S)",M:"Metric alt (M)",VFR:"VFR"};
+  const RN={I:"IFR - I",V:"VFR - V",Y:"IFR→VFR - Y",Z:"VFR→IFR - Z"}, WN={L:"Light (L)",M:"Medium (M)",H:"Heavy (H)",J:"Super (J)"};
+  sheet(`<h3>${tpl?(CUR.flight_plan_id>0?"Edit aircraft":"New aircraft"):(CUR.flight_plan_id>0?"Edit flight plan":"New flight plan")}</h3>
+    <div class="gh">Aircraft</div><div class="grp">
+      ${!tpl&&T.length&&!CUR._other?`<label class="li"><span class="l">Aircraft</span><select onchange="if(this.value==='__o'){CUR._other=1;openForm(CUR,true)}else pickAircraft(this.value)">${CUR.aircraft_id?"":`<option value="">Choose…</option>`}${T.map(t=>`<option value="${t._lid||t.flight_plan_id}" ${String(t.aircraft_id).toUpperCase()===String(CUR.aircraft_id||"").toUpperCase()?"selected":""}>${up(t.aircraft_id)}</option>`).join("")}${CUR.aircraft_id&&!T.some(t=>String(t.aircraft_id).toUpperCase()===String(CUR.aircraft_id).toUpperCase())?`<option selected value="">${up(CUR.aircraft_id)}</option>`:""}<option value="__o">Other aircraft…</option></select></label>`
+        :rIn("aircraft_id","Aircraft",{up:1,ph:"PHABC",max:7})}
+      ${tpl?rIn("title","Name",{ph:"e.g. Club C172"}):""}
+      ${rIn("aircraft_type_of_aircraft","Type",{up:1,ph:"C172",cls:"short",max:4})}
+      ${rSel("aircraft_wake_turbulence","Wake turbulence",WAKE,WN)}
+      ${rIn("aircraft_equipment1","Equipment",{up:1,ph:"SDFGY"})}
+      ${rIn("aircraft_equipment2","Surveillance",{up:1,ph:"S",cls:"short"})}
+    </div>
+    ${tpl?"":`<div class="gh">Departure</div><div class="grp">
+      ${rIn("departure_aerodrome","Departure",{up:1,ph:"ICAO",cls:"short",max:4})}
+      <div id="f_depzz"></div>
+      <div class="li"><span class="l">UTC Time</span><input type="date" id="f_depdate" value="${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}" onchange="setDep()"><input type="time" id="f_deptime" value="${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}" onchange="setDep()"></div>
+    </div><div class="gfoot" id="f_local"></div>
+    <div class="gh">Destination</div><div class="grp">
+      ${rIn("destination_aerodrome","Destination",{up:1,ph:"ICAO",cls:"short",max:4})}
+      <div id="f_destzz"></div>
+      ${rIn("destination_altn_aerodrome","Alternate",{up:1,cls:"short",max:4})}
+      ${rIn("destination_altn2_aerodrome","2nd Alternate",{up:1,cls:"short",max:4})}
+    </div>`}
+    <div class="gh">Flight parameters</div><div class="grp">
+      ${rSel("route_speed_measure","Speed unit",SPEED_M,SPN)}
+      ${rIn("route_speed","Cruising speed",{num:1,ph:"110",cls:"short"})}
+      ${rSel("route_level_measure","Cruising level",LEVEL_M,LVN)}
+      <div id="f_lvl"></div>
+      ${rSel("aircraft_flight_rules","Flight rules",RULES,RN)}
+      ${rSel("aircraft_type_of_flight","Type of flight",TYPES,TYPE_NAMES)}
+    </div>
+    ${tpl?"":`<div class="gh">Route</div><div class="grp">
+      ${rTa("route_description","Route","DCT")}
+      ${rDur("destination_total_eet","EET")}
+    </div>`}
+    <div class="gh">Other info</div><div class="grp">
+      ${rTa("other_information","Other information (item 18)","PBN/… OPR/…  — DOF/ is added for you")}
+      ${tpl?"":rIn("info_remarks","Remarks (RMK/)",{up:1})}
+      ${rDur("info_endurance","Endurance")}
+      ${tpl?"":rIn("info_persons_on_board","Persons on board",{num:1,cls:"short"})+rTog("info_persons_on_board_tbn","POB to be notified (TBN)")}
+      ${rIn("info_aircraft_color_and_marks","Colour and markings",{up:1,ph:"WHITE BLUE"})}
+    </div>
+    <div class="gh">Emergency radio</div><div class="grp">${rTog("radio_uhf","UHF 243.0")}${rTog("radio_vhf","VHF 121.5")}${rTog("radio_elt","ELT")}</div>
+    <div class="gh">Survival equipment</div><div class="grp">
+      ${rTog("survive","Survival equipment")}${rTog("survive_polar","Polar")}${rTog("survive_desert","Desert")}${rTog("survive_maritime","Maritime")}${rTog("survive_jungle","Jungle")}</div>
+    <div class="gh">Life jackets</div><div class="grp">
+      ${rTog("jackets","Life jackets")}${rTog("jackets_light","Light")}${rTog("jackets_fluores","Fluorescein")}${rTog("jackets_uhf","UHF")}${rTog("jackets_vhf","VHF")}</div>
+    <div class="gh">Dinghies</div><div class="grp">
+      ${rIn("dinghies_number","Number",{num:1,cls:"short"})}${rIn("dinghies_capacity","Capacity",{num:1,cls:"short"})}${rTog("dinghies_cover","Covered")}${rIn("dinghies_color","Colour",{up:1})}</div>
+    ${tpl?"":`<div class="gh">Pilot in command</div><div class="grp">
+      ${rIn("info_pilot_in_command","Name",{up:1})}
+      ${rIn("info_pilot_phone_number","Phone",{ph:"+31…"})}</div>`}
+    <details style="margin-top:14px"><summary class="gh" style="cursor:pointer;margin-left:14px">ICAO message</summary><div class="msg" id="f_msg"></div></details>
     <div class="form-err" id="f_err"></div>
-    <div class="frow" style="margin-top:12px"><button class="btn sec" onclick="closeSheet()">Cancel</button><button class="btn" onclick="savePlan()">Save</button></div>
+    <div class="acts"><button class="btn sec" onclick="closeSheet()">Cancel</button><button class="btn" onclick="savePlan()">Save</button></div>
     ${tpl?"":`<button class="btn" style="margin-top:10px;background:var(--ok)" onclick="savePlan(true)">Save, validate &amp; file…</button>`}`);
-  formChanged();
+  formChanged(true);
 }
 function setDep(){
   const t=document.getElementById("f_deptime").value, dt=document.getElementById("f_depdate").value; if(!t||!dt) return;
   const [y,m,d]=dt.split("-").map(Number), [h,mi]=t.split(":").map(Number);
   CUR.departure_time=fmtUTC(new Date(Date.UTC(y,m-1,d,h,mi))); formChanged();
 }
-function formChanged(){
+function formChanged(force){
   const m=document.getElementById("f_msg"); if(m) m.textContent=icaoMessage(CUR);
   const l=document.getElementById("f_local"), d=parseUTC(CUR.departure_time);
-  if(l&&d) l.textContent="Local time here: "+d.toLocaleString(LOCALE,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-  const dz=document.getElementById("f_depzz"); if(dz){ const need=(CUR.departure_aerodrome||"")==="ZZZZ"; if(need!==!!dz.innerHTML){ dz.innerHTML=need?inp("departure_description","Departure place (DEP/)",{up:1}):""; } }
-  const tz=document.getElementById("f_destzz"); if(tz){ const need=(CUR.destination_aerodrome||"")==="ZZZZ"; if(need!==!!tz.innerHTML){ tz.innerHTML=need?inp("destination_description","Destination place (DEST/)",{up:1}):""; } }
-  const lv=document.getElementById("f_lvl"); if(lv){ const vfr=+CUR.route_level_measure===5; if(vfr===!!lv.innerHTML){ lv.innerHTML=vfr?"":inp("route_level","Level (FL/hundreds of ft)",{num:1,ph:"045"}); } }
+  if(l&&d) l.textContent="Local time on this phone: "+d.toLocaleString(LOCALE,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const sw=(id,need,html)=>{ const el=document.getElementById(id); if(el&&(force||need!==!!el.innerHTML)) el.innerHTML=need?html():""; };
+  sw("f_depzz",(CUR.departure_aerodrome||"")==="ZZZZ",()=>rIn("departure_description","DEP/ place",{up:1}));
+  sw("f_destzz",(CUR.destination_aerodrome||"")==="ZZZZ",()=>rIn("destination_description","DEST/ place",{up:1}));
+  sw("f_lvl",+CUR.route_level_measure!==5,()=>rIn("route_level","Level",{num:1,ph:"045",cls:"short"}));
 }
 function formErr(msg){ const e=document.getElementById("f_err"); if(!e){ toast(msg); return; } e.innerHTML=msg; e.classList.toggle("on",!!msg); if(msg) e.scrollIntoView({block:"center",behavior:"smooth"}); }
 function storePlan(p){
@@ -574,7 +652,7 @@ function storePlan(p){
 }
 async function savePlan(andFile){
   formErr("");
-  if(CUR.is_template==1){ if(!(CUR.title||"").trim()){ formErr("Give the template a name."); return; } storePlan(CUR); closeSheet(); toast("Template saved"); syncNow(true); return; }
+  if(CUR.is_template==1){ if(!(CUR.aircraft_id||"").trim()){ formErr("Enter the aircraft registration."); return; } if(!CUR.title) CUR.title=CUR.aircraft_id; storePlan(CUR); closeSheet(); toast("Aircraft saved"); syncNow(true); return; }
   if(andFile){ const w=checkPlan(CUR); if(w.length){ formErr("Still missing or wrong:<br>• "+w.map(esc).join("<br>• ")); return; } }
   const p=CUR; storePlan(p); closeSheet();
   await syncNow(true);
@@ -653,7 +731,7 @@ function copyPlan(reverse){
     const d=parseUTC(c.departure_time), e=durOf(c.destination_total_eet); if(d){ const add=e?(+e.slice(0,2)*60+ +e.slice(2)+60):120; c.departure_time=fmtUTC(new Date(d.getTime()+add*60000)); } }
   openForm(c);
 }
-function saveAsTemplate(){ const c=cleanCopy(VIEWED); c.is_template=1; c.title=(c.aircraft_id||"")+" "+(c.departure_aerodrome||"")+"–"+(c.destination_aerodrome||""); openForm(c); }
+function saveAsTemplate_unused(){ const c=cleanCopy(VIEWED); c.is_template=1; c.title=(c.aircraft_id||"")+" "+(c.departure_aerodrome||"")+"–"+(c.destination_aerodrome||""); openForm(c); }
 async function deletePlan(){
   const p=VIEWED; if(!(await ask("Delete?","The "+(p.is_template==1?"template":"flight plan")+" is removed here and in AeroPlus.","Delete"))){ viewPlan(p); return; }
   if(p._local&&!(p.flight_plan_id>0)) DB.plans=DB.plans.filter(x=>x!==p); else { p.is_deleted=1; p._dirty=true; }
@@ -684,7 +762,7 @@ function showApp(){ document.getElementById("login").classList.add("hidden"); do
   document.getElementById("hdrSub").textContent="Flightplan · "+((DB.user&&(DB.user.firstName||DB.user.username))||""); }
 function toggleMenu(){ const m=document.getElementById("menuMount"); if(m.innerHTML){ m.innerHTML=""; return; }
   m.innerHTML=`<div class="menu-bg" onclick="toggleMenu()"></div><div class="menu-drop"><button class="menu-item" onclick="toggleMenu();syncNow()">↻ Sync now</button><button class="menu-item" onclick="toggleMenu();go('set')">⚙︎ Settings</button><button class="menu-item" onclick="toggleMenu();logout()">⎋ Sign out</button></div>`; }
-function sheet(html){ document.getElementById("sheetMount").innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div><button class="sheet-x" aria-label="Close" onclick="closeSheet()">×</button>${html}</div></div>`; }
+function sheet(html,cls){ document.getElementById("sheetMount").innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)closeSheet()"><div class="sheet ${cls||"ios"}"><div class="grab"></div><button class="sheet-x" aria-label="Close" onclick="closeSheet()">×</button>${html}</div></div>`; }
 function closeSheet(){ document.getElementById("sheetMount").innerHTML=""; }
 function ask(title,msg,ok){ return new Promise(res=>{ window.__askDone=v=>{ closeSheet(); res(v); };
   sheet(`<h3>${esc(title)}</h3><div class="sh-sub">${esc(msg)}</div><div class="frow"><button class="btn sec" onclick="__askDone(false)">Cancel</button><button class="btn" style="background:var(--warn)" onclick="__askDone(true)">${esc(ok)}</button></div>`); }); }

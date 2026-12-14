@@ -313,7 +313,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-14 j";
+const APP_VERSION = "2026-12-14 k";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -995,7 +995,7 @@ async function showRouteMap(p, alt){
   if(RT.req!==my) return;
   const R=srv||(G&&G.route?{path:G.route.wps.map(x=>[x.lat,x.lon]),points:G.route.wps.map(x=>({name:x.id,lat:x.lat,lng:x.lon})),firs:[]}:null);
   if(R) drawRouteMap(L,R);
-  else document.getElementById("rmap").innerHTML=`<div class="banner warn" style="margin:12px">${esc(isNetErr(G.err)?"No connection to the weather data. Try again.":"Couldn't show the route: "+G.err.message)}</div>`;
+  else document.getElementById("rmap").innerHTML=`<div class="banner warn" style="margin:12px">${esc(G.err.limit?G.err.message:isNetErr(G.err)?"No connection to the weather data. Try again.":"Couldn't show the route: "+G.err.message)}</div>`;
   drawMiniProfile(G,p,o);
 }
 /* Small profile under the map: the same GFS data, level, TAS and wind-corrected times as the cross-section. */
@@ -1102,7 +1102,7 @@ async function gRun(p){
     if(RT.req!==my) return;
     if(G.msg){ out.innerHTML=`<div class="banner warn" style="margin-top:8px">${esc(G.msg)}</div>`; return; }
     GDATA=G.D; gDraw();
-  }catch(e){ if(RT.req!==my) return; out.innerHTML=`<div class="banner warn" style="margin-top:8px">${esc(isNetErr(e)?"No connection to the weather data. Try again.":"Couldn't make the cross-section: "+e.message)}</div>`; }
+  }catch(e){ if(RT.req!==my) return; out.innerHTML=`<div class="banner warn" style="margin-top:8px">${esc(e.limit?e.message:isNetErr(e)?"No connection to the weather data. Try again.":"Couldn't make the cross-section: "+e.message)}</div>`; }
 }
 function gDraw(){
   const D=GDATA, out=document.getElementById("gOut"); if(!D||!out) return;

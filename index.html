@@ -213,6 +213,26 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
 .rprof{flex:none;margin-top:8px;background:#fff;border-radius:14px;padding:6px 4px 2px}
 .prof{width:100%;height:auto;display:block}.prof .pt{font-size:10.5px;fill:#3a4562;font-family:-apple-system,system-ui,sans-serif}
 .rtip{font-size:11px;font-weight:600;padding:1px 5px}
+
+/* Route cross-section (GRAMET style), shared gramet.js with AeroPlus Weather */
+.gwrap{background:#fff;border-radius:14px;padding:8px 6px 6px;margin-top:8px;position:relative}
+.gtitle{font-size:13px;font-weight:700;padding:2px 6px 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gtitle span{color:var(--muted);font-weight:500}
+#gCanvas{width:100%;height:320px;display:block;touch-action:pan-y}
+.glegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);padding:6px 8px 2px}
+.glegend i{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.gscroll{overflow-x:auto;margin-top:8px;background:#fff;border-radius:14px}
+.gtab{border-collapse:collapse;font-size:12px;width:100%;white-space:nowrap}
+.gtab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;position:sticky;left:0;background:#fff}
+.gtab td{text-align:center;padding:6px 7px;border-left:1px solid #f0f2f7;font-variant-numeric:tabular-nums}
+.gtab tr+tr th,.gtab tr+tr td{border-top:1px solid #f0f2f7}
+#gTip{position:absolute;pointer-events:none;background:rgba(22,24,29,.88);color:#fff;font-size:11.5px;line-height:1.35;border-radius:8px;padding:6px 8px;white-space:nowrap;display:none;z-index:5}
+.gctl{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:6px}
+.gctl label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.gctl input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink)}
+.gctl .btn{padding:10px 14px;width:auto}
+.gscroll-y{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+@media(min-width:760px){ #gCanvas{height:420px} }
 </style>
 </head>
 <body>
@@ -281,6 +301,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
 <div id="sheetMount"></div>
 <div class="toast" id="toast"></div>
 
+<script src="gramet.js"></script>
 <script>
 /* iOS blurs a strip under the status bar: a brand band covers it (same as AeroPlus Schedule). */
 (function(){ const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(ua.includes("Mac")&&navigator.maxTouchPoints>1);
@@ -292,7 +313,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-14 g";
+const APP_VERSION = "2026-12-14 h";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -842,9 +863,10 @@ function routeRows(from){
   const p = from==="form" ? CUR : VIEWED;
   return `${from==="form"?`<div class="li tap rt" onclick="rtGo('search','form')"><span class="rti">🔍</span><span class="l">Search routes</span><span class="v">${isIFR(p)?"":"IFR only"}</span></div>`:""}
     <div class="li tap rt" onclick="rtGo('map','${from}')"><span class="rti">🌍</span><span class="l">Show on map</span></div>
+    <div class="li tap rt" onclick="rtGo('gramet','${from}')"><span class="rti">☁️</span><span class="l">Weather cross-section</span><span class="v">GRAMET</span></div>
     <div class="li tap rt" onclick="rtGo('validate','${from}')"><span class="rti" style="color:var(--ok)">✔︎</span><span class="l">Validate</span></div>`;
 }
-function rtGo(what, from){ RT = { p: from==="form" ? CUR : VIEWED, from }; ({search:searchRoutes, map:showRouteMap, validate:validateOnly})[what](RT.p); }
+function rtGo(what, from){ RT = { p: from==="form" ? CUR : VIEWED, from }; ({search:searchRoutes, map:showRouteMap, gramet:showGramet, validate:validateOnly})[what](RT.p); }
 function rtBack(){ RT.req=(RT.req||0)+1; if(RT.from==="form"){ openForm(CUR,true); setTimeout(()=>{ const t=document.querySelector("#sheetMount textarea"); const g=t&&t.closest(".grp"); if(g) g.scrollIntoView({block:"center"}); },30); } else viewPlan(VIEWED); }
 const rtBackBtn = (label) => `<button class="btn sec" onclick="rtBack()">${label||(RT.from==="form"?"Back to flight plan":"Back")}</button>`;
 function rtNeed(p, forSearch){
@@ -961,7 +983,7 @@ async function showRouteMap(p, alt){
   sheet(`<h3>${up(p.departure_aerodrome)} → ${up(p.destination_aerodrome)} <span class="rtsub">${esc(speedStr(p)+levelStr(p))}</span></h3>
     <div id="rmap" class="rmap"><div class="rmap-wait"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div></div>
     <div id="rprof" class="rprof"></div><div id="rsum" class="gfoot"></div>
-    <div class="frow" style="margin-top:10px">${back}</div>`, "ios full");
+    <div class="frow" style="margin-top:10px">${back}<button class="btn" onclick="showGramet(RT.p)">Cross-section</button></div>`, "ios full");
   let xml; const my=RT.req;
   try{
     const [L] = await Promise.all([loadLeaflet().catch(e=>null), (async()=>{
@@ -1082,6 +1104,71 @@ function drawSummary(R,p){
   const eet=R.firs.map(f=>{ const m=(Math.ceil(f.t/300)+1)*5; return esc(f.name)+pad(Math.floor(m/60))+pad(m%60); }).join(" ");
   el.innerHTML=`<b>${nm} NM</b> · <b>${Math.floor(mins/60)}h ${pad(mins%60)}m</b> en route${R.wind?" (with forecast wind)":" (no wind)"}${dep?` · ETA ${(d=>pad(d.getUTCHours())+":"+pad(d.getUTCMinutes()))(new Date(dep.getTime()+R.timeSec*1000))} UTC`:""}${eet?`<br>FIR boundaries: EET/${eet}`:""}`;
 }
+
+
+/* ---------- Weather cross-section along the route (GRAMET style, gramet.js shared with AeroPlus Weather) ---------- */
+let GSTN=null, GDATA=null, GOPT=null;
+async function gStations(){ if(GSTN) return GSTN; const a=await (await fetch("stations.json")).json(); GSTN={}; a.forEach(x=>GSTN[x[0]]={lat:x[2],lon:x[3],name:x[1]}); return GSTN; }
+function gLevel(p){ const m=LEVEL_M[+p.route_level_measure], v=+p.route_level||0;
+  if(m==="F"||m==="A") return v; if(m==="S") return Math.round(v*10*3.281/100); if(m==="M") return Math.round(v*3.281/100); return 55; }
+function gTas(p){ const m=SPEED_M[+p.route_speed_measure], v=+p.route_speed||0;
+  if(m==="N") return v; if(m==="K") return Math.round(v/1.852); if(m==="M") return Math.round(v/100*573); return 120; }
+function gRouteText(p){
+  const ap=k=>{ const v=(p[k+"_aerodrome"]||"").toUpperCase(); return v==="ZZZZ"&&p[k+"_latitude"]&&p[k+"_longitude"]?ll(+p[k+"_latitude"],+p[k+"_longitude"]):v; };
+  // drop speed/level changes and SID/STAR/airway names the app can't place yet (the server can, once routeExpand exists)
+  const toks=String(p.route_description||"").toUpperCase().split(/\s+/).filter(Boolean).map(t=>t.split("/")[0]);
+  return [ap("departure"),...toks,ap("destination")].join(" ");
+}
+async function showGramet(p){
+  const w=rtNeed(p,false).filter(x=>!/Cruising/.test(x)); if(w.length) return rtMissing("Weather cross-section", w);
+  if(!navigator.onLine) return toast("You need a connection for the cross-section");
+  GOPT={fl:gLevel(p), tas:gTas(p), dep:parseUTC(p.departure_time)};
+  sheet(`<h3>${up(p.departure_aerodrome)} → ${up(p.destination_aerodrome)} <span class="rtsub">weather cross-section</span></h3>
+    <div class="gscroll-y"><div class="gctl"><div><label>Level (FL)</label><input type="number" id="gFl" inputmode="numeric" value="${GOPT.fl}" min="10" max="450" step="5"></div>
+      <div><label>TAS (kt)</label><input type="number" id="gTas" inputmode="numeric" value="${GOPT.tas}" min="60" max="500" step="5"></div>
+      <button class="btn" onclick="gRun(RT.p)">Update</button></div>
+    <div id="gOut"><div style="text-align:center;padding:40px"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div></div></div>
+    <div class="frow" style="margin-top:10px">${rtBackBtn()}<button class="btn sec" onclick="showRouteMap(RT.p)">Route map</button></div>`, "ios full");
+  gRun(p);
+}
+async function gRun(p){
+  const out=document.getElementById("gOut"); if(!out) return; const my=RT.req;
+  const fl=+document.getElementById("gFl").value||GOPT.fl, tas=+document.getElementById("gTas").value||GOPT.tas;
+  const dep=GOPT.dep; if(!dep) return;
+  if(dep-Date.now()>15*86400e3||Date.now()-dep>2*86400e3){ out.innerHTML='<div class="banner warn" style="margin-top:8px">The forecast covers the next 15 days. Change the departure time to see the cross-section.</div>'; return; }
+  out.innerHTML='<div style="text-align:center;padding:40px"><span class="spin" style="border-color:#2731bf40;border-top-color:#2731bf"></span></div>';
+  try{
+    const S=await gStations(); const P=await Gramet.expand(gRouteText(p),id=>S[id]);
+    if(P.points.length<2) throw new Error("departure or destination unknown");
+    const route=Gramet.route(P.points); const D=await Gramet.load(route,{dep,fl,tas});
+    if(RT.req!==my) return; GDATA=D; D.skipped=P.bad.filter(t=>!/^(DCT|IFR|VFR)$/.test(t)&&!/^[NKM]\d{3,4}([FASM]\d{3,4}|VFR)$/.test(t));
+    gDraw();
+  }catch(e){ if(RT.req!==my) return; out.innerHTML=`<div class="banner warn" style="margin-top:8px">${esc(isNetErr(e)?"No connection to the weather data. Try again.":"Couldn't make the cross-section: "+e.message)}</div>`; }
+}
+function gDraw(){
+  const D=GDATA, out=document.getElementById("gOut"); if(!D||!out) return;
+  const f=D.cols[0].time, l=D.cols[D.cols.length-1].time, fmt=t=>pad(t.getUTCHours())+":"+pad(t.getUTCMinutes())+"Z";
+  out.innerHTML=`<div class="gwrap"><div class="gtitle">${esc(D.route.wps.map(w=>w.id).join(" – "))}<span>${fmt(f)} → ${fmt(l)} · FL${String(D.fl).padStart(3,"0")} · ${D.tas} kt</span></div>
+    <canvas id="gCanvas"></canvas><div id="gTip"></div>
+    <div class="glegend"><span><i style="background:#eef2ff;border:1px solid #c5cde0"></i>Cloud</span><span><i style="background:#96e1a0"></i>Icing risk</span><span><i style="background:#cfe0ff;border:1px dashed #8aa"></i>Precipitation</span>
+      <span><i style="background:#ff4d4f;height:3px"></i>0°C</span><span><i style="background:#ffb3b3;height:3px"></i>−10°C</span><span><i style="background:#ffd60a;height:3px"></i>Cruise level</span><span><b style="color:#e5484d">⚡ CB</b> thunderstorm risk</span></div>
+    <div class="glegend" style="padding-top:0">Model ${esc(D.model)} · tap the picture for details${D.skipped&&D.skipped.length?` · not placed yet: ${esc(D.skipped.join(" "))} (drawn direct)`:""}</div></div>
+    <div class="gscroll">${Gramet.table(D)}</div>
+    <div class="gfoot" style="margin-top:6px">Times use your TAS and the forecast wind at your level. For planning only — always check the official briefing.</div>`;
+  const cv=document.getElementById("gCanvas"); Gramet.draw(cv,D);
+  cv.addEventListener("click",e=>gTip(e,cv)); cv.addEventListener("mousemove",e=>{ if(matchMedia("(hover:hover)").matches) gTip(e,cv); }); cv.addEventListener("mouseleave",()=>{ const t=document.getElementById("gTip"); if(t) t.style.display="none"; });
+}
+function gTip(e,cv){
+  const D=GDATA, r=cv.getBoundingClientRect(), x=e.clientX-r.left, PW=r.width-80, dd=(x-40)/PW*D.route.total, tip=document.getElementById("gTip");
+  if(dd<0||dd>D.route.total){ tip.style.display="none"; return; }
+  let c=D.cols[0]; D.cols.forEach(k=>{ if(Math.abs(k.d-dd)<Math.abs(c.d-dd)) c=k; });
+  const z=D.fl*100, t=Gramet.valAt(c.col,z,"t"), cc=Gramet.valAt(c.col,z,"cc");
+  let fz=null; for(let h=0;h<40000;h+=100){ const tt=Gramet.valAt(c.col,h,"t"); if(tt!=null&&tt<=0){ fz=h; break; } }
+  tip.innerHTML=`<b>${pad(c.time.getUTCHours())}:${pad(c.time.getUTCMinutes())}Z · ${Math.round(c.d)} NM</b><br>FL${String(D.fl).padStart(3,"0")}: ${t!=null?Math.round(t)+"°C":"–"} · cloud ${cc!=null?Math.round(cc)+"%":"–"}<br>GS ${Math.round(c.gs||D.tas)} kt · 0°C at ${fz!=null?(fz<500?"SFC":"FL"+String(Math.round(fz/100)).padStart(3,"0")):"–"}<br>CAPE ${Math.round(c.col.cape)} · terrain ${Math.round(c.col.elev)} ft`;
+  tip.style.display="block"; const pr=cv.parentElement.getBoundingClientRect(); const tx=Math.min(pr.width-tip.offsetWidth-6,Math.max(6,e.clientX-pr.left-tip.offsetWidth/2));
+  tip.style.left=tx+"px"; tip.style.top=(e.clientY-pr.top+18)+"px";
+}
+window.addEventListener("resize",()=>{ if(GDATA&&document.getElementById("gCanvas")) Gramet.draw(document.getElementById("gCanvas"),GDATA); });
 
 /* Demo data (demo mode only — clearly labelled as sample) */
 const DEMO_AP={FVFA:[-18.0959,25.839],FBKE:[-17.8329,25.1624],FBMN:[-19.9726,23.4311],FYKM:[-17.6344,24.1767],FANS:[-25.5,30.9133]};

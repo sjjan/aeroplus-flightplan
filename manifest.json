@@ -1,6 +1,6 @@
 {
   "name": "AeroPlus Flightplan",
-  "short_name": "AP Flightplan",
+  "short_name": "Flightplan",
   "description": "File and manage ICAO flight plans with AeroPlus",
   "start_url": "./",
   "scope": "./",

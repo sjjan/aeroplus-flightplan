@@ -292,7 +292,7 @@ small.hint{display:block;font-size:11.5px;color:var(--muted);margin-top:5px;line
    flightPlanAdd) with the same contract the iOS app uses.
    ==================================================================== */
 const DEFAULT_BASE = "https://staging.aeroplus.nl/AeroPlus/servoy-service/rest_ws/AeroPlusAPI/";
-const APP_VERSION = "2026-12-14 f";
+const APP_VERSION = "2026-12-14 g";
 const LS = "aeroplus_flightplan_v1", PW_KEY = LS + "_pw";
 const pad = n => String(n).padStart(2,"0");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -824,7 +824,7 @@ function renderSettings(){
     <div class="kv"><span class="k">Last sync</span><span class="v">${DB.lastSync?new Date(DB.lastSync).toLocaleString(LOCALE,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"never"}</span></div>
     <div class="kv"><span class="k">Not yet synced</span><span class="v">${DB.plans.filter(p=>p._dirty).length}</span></div>
     ${LAST_ERR?`<div class="banner warn" style="margin-top:10px">${esc(LAST_ERR)}</div>`:""}
-    <div class="kv"><span class="k">App version</span><span class="v">${APP_VERSION}</span></div>`;
+    <div class="kv"><span class="k">App version</span><span class="v">${APP_VERSION}</span></div><div style="text-align:center;font-size:12px;color:var(--muted);margin-top:14px">© ${new Date().getFullYear()} Wilddog Adventures B.V.</div>`;
 }
 function go(pg){ document.querySelectorAll(".page").forEach(p=>p.classList.remove("on")); document.getElementById("page-"+pg).classList.add("on");
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.pg===pg)); document.getElementById("fab").style.display=pg==="set"?"none":"flex"; window.scrollTo(0,0); }
